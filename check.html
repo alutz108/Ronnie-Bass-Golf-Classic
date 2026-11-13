@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Ronnie Bass Classic: connection check</title>
+<style>
+body{margin:0;padding:16px;font:16px/1.4 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:#f5e8d3;color:#0b2f4a;max-width:760px;margin-inline:auto}
+h1{font-size:22px;margin:0 0 4px}p{margin:6px 0}.mu{color:#51606b;font-size:14px}
+.row{display:flex;gap:10px;align-items:flex-start;background:#fff8ec;border:2px solid #d7c7a8;border-radius:12px;padding:10px 12px;margin:8px 0}
+.pill{flex:none;min-width:64px;text-align:center;border-radius:8px;padding:3px 6px;font-weight:700;font-size:13px;color:#fff;background:#7a8a96}
+.ok{background:#1b7f5c}.bad{background:#b3382c}.warn{background:#b7791f}
+.row b{display:block}.row span.d{font-size:14px;color:#33444f;word-break:break-word}
+#verdict{background:#0b2f4a;color:#f5e8d3;border-radius:14px;padding:14px 16px;margin:16px 0}#verdict h2{margin:0 0 6px;font-size:18px}#verdict li{margin:4px 0}
+button{font:700 16px system-ui,sans-serif;min-height:44px;padding:0 16px;border-radius:12px;border:2px solid #0b2f4a;background:#fff8ec;color:#0b2f4a}
+textarea{width:100%;box-sizing:border-box;min-height:140px;font:12px/1.35 monospace;border:2px solid #d7c7a8;border-radius:10px;padding:8px;background:#fff8ec;color:#0b2f4a}
+</style></head><body>
+<h1>Connection check</h1>
+<p class="mu">Open this page in the browser that will not accept the access code. It tests each step on its own and takes about 30 seconds. Then take a screenshot of the whole page (or tap Copy results) and send it.</p>
+<div id="rows"></div><div id="verdict" hidden></div>
+<p><button id="copy" hidden>Copy results</button></p><textarea id="out" readonly hidden aria-label="Results to copy"></textarea>
+<script>
+var KEY="AIzaSyDARWa3krRGjmKbVB0n6SnSBPCO0aPX85k",PROJ="ronnie-bass-classic",DOM="ronnie-bass-classic.firebaseapp.com",res=[],log=[];
+function row(label,state,detail){res.push({label:label,state:state,detail:detail});log.push((state==='ok'?'OK   ':state==='bad'?'FAIL ':'NOTE ')+label+': '+detail);var d=document.createElement('div');d.className='row';d.innerHTML='<div class="pill '+state+'">'+(state==='ok'?'OK':state==='bad'?'PROBLEM':'NOTE')+'</div><div><b></b><span class="d"></span></div>';d.querySelector('b').textContent=label;d.querySelector('.d').textContent=detail;document.getElementById('rows').appendChild(d)}
+function withT(p,ms){return Promise.race([p,new Promise(function(_,rj){setTimeout(function(){rj(new Error('no answer after '+ms/1000+' seconds'))},ms)})])}
+function reach(url){return withT(fetch(url,{mode:'no-cors',cache:'no-store'}),10000).then(function(){return true},function(e){return e&&e.message?e.message:'blocked'})}
+async function go(){
+ row('Browser',"ok",navigator.userAgent+' | online: '+navigator.onLine+' | cookies on: '+navigator.cookieEnabled);
+ // 1. storage
+ try{localStorage.setItem('rbc_chk','1');localStorage.removeItem('rbc_chk');row('Browser storage (localStorage)','ok','works')}catch(e){row('Browser storage (localStorage)','bad','blocked: '+e.message)}
+ try{await withT(new Promise(function(ok,no){var r=indexedDB.open('rbc_chk');r.onsuccess=function(){r.result.close();indexedDB.deleteDatabase('rbc_chk');ok()};r.onerror=function(){no(r.error||new Error('error'))};r.onblocked=function(){no(new Error('blocked'))}}),6000);row('Browser database storage (IndexedDB, which Firebase sign-in uses)','ok','works')}catch(e){row('Browser database storage (IndexedDB, which Firebase sign-in uses)','bad','does not work here: '+(e&&e.message)+'. Firebase can hang when this is blocked (private modes, some privacy settings or extensions).')}
+ // 2. which copy of the app is this browser running
+ var net=null,saved=null;
+ try{var r=await withT(fetch('index.html',{cache:'no-store'}),10000);var tx=await r.text();net=(/PAGEV=(\d+)/.exec(tx)||[])[1]||'older than 58'}catch(e){row('App on the website','bad','could not fetch index.html: '+e.message)}
+ try{if(window.caches){var c=await caches.match('index.html')||await caches.match('./');if(c){var s=await c.text();saved=(/PAGEV=(\d+)/.exec(s)||[])[1]||'older than 58'}}}catch(e){}
+ if(net)row('App version on the website now','ok','page '+net);
+ if(saved)row('App copy saved in this browser',saved===net?'ok':'warn','page '+saved+(saved===net?'':' (OLD: this browser is running an older copy than the website. Use the app\'s "Load the latest version" button or clear this site\'s data)')); else row('App copy saved in this browser','ok','none (the browser loads the website copy directly)');
+ // 3. the Firebase library
+ var own=await withT(fetch('firebase-app-compat.js',{cache:'no-store'}),10000).then(function(r){return r.ok?true:'HTTP '+r.status},function(e){return e.message});
+ row('Library file hosted with the app (firebase-app-compat.js)',own===true?'ok':'warn',own===true?'found':'not found ('+own+'). Upload the four firebase-*-compat.js files to the repo root.');
+ var gs=await reach('https://www.gstatic.com/firebasejs/10.13.0/firebase-app-compat.js');
+ row('Google library address (gstatic.com)',gs===true?'ok':'bad',gs===true?'reachable':'BLOCKED: '+gs+'. A content blocker, VPN, antivirus scanner or network filter is stopping Google files.');
+ var jd=await reach('https://cdn.jsdelivr.net/npm/firebase@10.13.0/firebase-app-compat.js');
+ row('Backup library address (jsDelivr)',jd===true?'ok':'warn',jd===true?'reachable':'blocked: '+jd);
+ // 4. sign-in service
+ var si='';try{var ctl=new AbortController(),to=setTimeout(function(){ctl.abort()},10000);var q=await fetch('https://identitytoolkit.googleapis.com/v1/accounts:signUp?key='+encodeURIComponent(KEY),{method:'POST',headers:{'Content-Type':'application/json'},body:'{"returnSecureToken":true}',signal:ctl.signal});clearTimeout(to);var j={};try{j=await q.json()}catch(e){}var m=(j.error&&j.error.message)||'';
+  if(q.ok)row('Firebase sign-in service','ok','answers and allows anonymous sign-in');else if(/OPERATION_NOT_ALLOWED|ADMIN_ONLY/.test(m))row('Firebase sign-in service','bad','reachable, but Anonymous sign-in is turned OFF in Firebase: Authentication, Sign-in method, Anonymous, switch it on. ('+m+')');else if(q.status===403||/API key|referer|referrer|blocked/i.test(m))row('Firebase sign-in service','bad','reachable, but the API key refuses this website: '+(m||'HTTP '+q.status)+'. In Google Cloud, Credentials, check the key\'s website restriction includes '+location.origin+' and that Identity Toolkit API is allowed.');else row('Firebase sign-in service','warn','answered HTTP '+q.status+' '+m)}
+ catch(e){row('Firebase sign-in service','bad','could not reach identitytoolkit.googleapis.com ('+(e&&e.name)+'): a content blocker, VPN, antivirus scanner or network filter is stopping it.')}
+ // 5. the database itself (a read the rules should refuse: any answer at all proves it can be reached)
+ try{var ctl2=new AbortController(),to2=setTimeout(function(){ctl2.abort()},10000);var f=await fetch('https://firestore.googleapis.com/v1/projects/'+PROJ+'/databases/(default)/documents/config/access?key='+encodeURIComponent(KEY),{signal:ctl2.signal});clearTimeout(to2);
+  if(f.status===403||f.status===401)row('Firebase database (Firestore)','ok','reachable; it refuses an unsigned-in read, which is correct (HTTP '+f.status+')');else if(f.status===200)row('Firebase database (Firestore)','warn','reachable, but it answered a read without signing in. The security rules may not be published; follow SECURITY_SETUP.md.');else row('Firebase database (Firestore)','warn','answered HTTP '+f.status)}
+ catch(e){row('Firebase database (Firestore)','bad','could not reach firestore.googleapis.com ('+(e&&e.name)+'): blocked by a content blocker, VPN, antivirus scanner or network filter.')}
+ // 6. the sign-in helper page Firebase opens in the background
+ var ad=await reach('https://'+DOM+'/__/auth/iframe');row('Firebase helper page ('+DOM+')',ad===true?'ok':'warn',ad===true?'reachable':'blocked: '+ad);
+ // verdict
+ var bad=res.filter(function(x){return x.state==='bad'}),v=document.getElementById('verdict');v.hidden=false;
+ var items=[];
+ if(!bad.length)items.push('Every step this page can test works from this browser. Then the problem is inside the app copy: use the app\'s "Load the latest version" button, press Ctrl+Shift+R, and send a screenshot of the app banner with Show details open.');
+ bad.forEach(function(x){if(/Google library address/.test(x.label))items.push('Google\'s library address is blocked here, so the app cannot load Firebase. After you upload the four firebase-*-compat.js files and index.html, the app will use its own copy.');else if(/sign-in service/.test(x.label))items.push('The Firebase sign-in step fails, which stops the access code from being checked. '+x.detail);else if(/Firestore/.test(x.label))items.push('The Firebase database cannot be reached from this browser, so nothing can be saved or checked. Try Incognito, another browser, or another network (a phone hotspot).');else if(/IndexedDB/.test(x.label))items.push('This browser blocks database storage that Firebase sign-in needs. Try a normal (not private) window, another browser, or check the browser\'s privacy settings and extensions.');else items.push(x.label+': '+x.detail)});
+ v.innerHTML='<h2>What this means</h2><ul></ul>';items.forEach(function(s){var li=document.createElement('li');li.textContent=s;v.querySelector('ul').appendChild(li)});
+ var o=document.getElementById('out');o.hidden=false;o.value='Ronnie Bass Classic connection check ('+new Date().toISOString()+')\n'+log.join('\n');document.getElementById('copy').hidden=false;
+ document.getElementById('copy').onclick=function(){o.select();try{navigator.clipboard.writeText(o.value)}catch(e){document.execCommand('copy')}this.textContent='Copied'};
+}
+go();
+</script></body></html>
