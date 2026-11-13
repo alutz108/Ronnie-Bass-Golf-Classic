@@ -14,7 +14,8 @@ textarea{width:100%;box-sizing:border-box;min-height:140px;font:12px/1.35 monosp
 <h1>Connection check</h1>
 <p class="mu">Open this page in the browser that will not accept the access code. It tests each step on its own and takes about 30 seconds. Then take a screenshot of the whole page (or tap Copy results) and send it.</p>
 <div id="rows"></div><div id="verdict" hidden></div>
-<p><button id="copy" hidden>Copy results</button></p><textarea id="out" readonly hidden aria-label="Results to copy"></textarea>
+<p><button id="copy" hidden>Copy results</button></p>
+<h1 style="margin-top:22px">Step 2: full test with the real library</h1><p class="mu">Signs in with the real Firebase library and tries both connection methods, including the same code check the app makes. Type the access code if you want the code tested (it is sent only to your own Firebase project).</p><p><input id="code2" type="text" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="Access code (optional)" aria-label="Access code" style="font:16px system-ui;min-height:44px;width:100%;box-sizing:border-box;border:2px solid #d7c7a8;border-radius:10px;padding:0 10px;background:#fff8ec"></p><p><button id="run2">Run step 2</button></p><div id="rows2"></div><div id="verdict2" hidden style="background:#0b2f4a;color:#f5e8d3;border-radius:14px;padding:14px 16px;margin:16px 0"></div><textarea id="out" readonly hidden aria-label="Results to copy"></textarea>
 <script>
 var KEY="AIzaSyDARWa3krRGjmKbVB0n6SnSBPCO0aPX85k",PROJ="ronnie-bass-classic",DOM="ronnie-bass-classic.firebaseapp.com",res=[],log=[];
 function row(label,state,detail){res.push({label:label,state:state,detail:detail});log.push((state==='ok'?'OK   ':state==='bad'?'FAIL ':'NOTE ')+label+': '+detail);var d=document.createElement('div');d.className='row';d.innerHTML='<div class="pill '+state+'">'+(state==='ok'?'OK':state==='bad'?'PROBLEM':'NOTE')+'</div><div><b></b><span class="d"></span></div>';d.querySelector('b').textContent=label;d.querySelector('.d').textContent=detail;document.getElementById('rows').appendChild(d)}
@@ -58,4 +59,33 @@ async function go(){
  document.getElementById('copy').onclick=function(){o.select();try{navigator.clipboard.writeText(o.value)}catch(e){document.execCommand('copy')}this.textContent='Copied'};
 }
 go();
+
+function loadJs(src){return new Promise(function(ok,no){var s=document.createElement('script');s.src=src;s.onload=ok;s.onerror=function(){no(new Error('could not load '+src))};document.head.appendChild(s)})}
+async function step2(){
+ var btn=document.getElementById('run2'),code=(document.getElementById('code2').value||'').replace(/[\u200b-\u200d\ufeff\u00a0]/g,' ').trim();btn.disabled=true;btn.textContent='Testing...';
+ var box=document.getElementById('rows2');box.innerHTML='';var lines=[];
+ function r2(l,s,d){lines.push((s==='ok'?'OK   ':s==='bad'?'FAIL ':'NOTE ')+l+': '+d);var x=document.createElement('div');x.className='row';x.innerHTML='<div class="pill '+s+'">'+(s==='ok'?'OK':s==='bad'?'PROBLEM':'NOTE')+'</div><div><b></b><span class="d"></span></div>';x.querySelector('b').textContent=l;x.querySelector('.d').textContent=d;box.appendChild(x)}
+ try{if(typeof firebase==='undefined'){await loadJs('firebase-app-compat.js');await loadJs('firebase-auth-compat.js');await loadJs('firebase-firestore-compat.js')}r2('Firebase library','ok','loaded ('+firebase.SDK_VERSION+')')}catch(e){r2('Firebase library','bad',e.message+'. Upload the firebase-*-compat.js files.');btn.disabled=false;btn.textContent='Run again';return}
+ var cfg={apiKey:KEY,authDomain:DOM,projectId:PROJ};
+ async function trial(name,settings,id){
+  var app=firebase.initializeApp(cfg,id),uid=null;
+  try{var cr=await withT(app.auth().signInAnonymously(),15000);uid=cr.user.uid;r2(name+': sign in with the real library','ok','signed in')}catch(e){r2(name+': sign in with the real library','bad',(e.code||e.message)+'. '+(e.code==='auth/network-request-failed'?'The sign-in request itself was blocked or failed.':''));return}
+  var db=app.firestore();try{db.settings(settings)}catch(e){}
+  try{var t0=Date.now();await withT(db.doc('meta/main').get(),15000);r2(name+': read from the database','ok','answered in '+Math.round((Date.now()-t0)/100)/10+' s')}catch(e){r2(name+': read from the database','bad',(e.code||e.message)+'. The database connection did not work with this method.')}
+  if(!code){r2(name+': code check','warn','skipped (type the access code above to test it)');return}
+  try{var t1=Date.now();await withT(db.doc('writers/'+uid).set({code:code,ts:Date.now()}),15000);r2(name+': code check (the same write the app does)','ok','ACCEPTED in '+Math.round((Date.now()-t1)/100)/10+' s')}catch(e){var c=e.code||e.message;r2(name+': code check (the same write the app does)','bad',c==='permission-denied'?'REFUSED (permission-denied): the code was typed ('+code.length+' characters) but does not match config / access / code in Firebase, or the security rules are not published, or the field is not text.':c)}
+ }
+ await trial('Automatic connection',{experimentalAutoDetectLongPolling:true},'a'+Date.now());
+ await trial('Plain-request connection',{experimentalForceLongPolling:true},'b'+Date.now());
+ var bad=lines.filter(function(l){return l.indexOf('FAIL')===0}),v=document.getElementById('verdict2');v.hidden=false;
+ var a=lines.filter(function(l){return /^OK   Automatic connection: (read|code)/.test(l)}).length,b=lines.filter(function(l){return /^OK   Plain-request connection: (read|code)/.test(l)}).length,msgs=[];
+ if(!bad.length)msgs.push('Both connection methods work with the real library. If the app still stalls, send a screenshot of the app banner with Show details open.');
+ else{if(/Automatic connection: (read|code)/.test(bad.join('\n'))&&b>=1)msgs.push('The plain-request connection works but the automatic one does not. This browser cannot hold the streaming connection. The new app copy (page 62) switches to plain requests by itself after the first timeout.');
+  if(/REFUSED/.test(bad.join('\n')))msgs.push('The database refused the code. Check the code in Firebase: Firestore, collection config, document access, field code, type string, typed exactly as you entered it.');
+  if(/sign in with the real library/.test(bad.join('\n')))msgs.push('Signing in with the real library failed. If step 1 passed, something is breaking the library\'s own connection (a VPN, antivirus scanner, filtering proxy or an extension). See the red line above.');
+  if(/read from the database/.test(bad.join('\n'))&&a===0&&b===0&&!/REFUSED/.test(bad.join('\n')))msgs.push('The real library cannot reach the database with EITHER connection method, even though a plain request in step 1 can. Something between this browser and Google (a VPN, antivirus scanner, filtering proxy or an extension) is breaking Firebase\'s own connection. Try an Incognito window, a different browser, or a phone hotspot.');
+  if(!msgs.length)msgs.push('See the red lines above.')}
+ v.innerHTML='<h2>What step 2 means</h2><ul></ul>';msgs.forEach(function(s){var li=document.createElement('li');li.textContent=s;v.querySelector('ul').appendChild(li)});
+ var o=document.getElementById('out');o.value+='\n\nSTEP 2 (real library)\n'+lines.join('\n');btn.disabled=false;btn.textContent='Run again'}
+document.getElementById('run2').onclick=step2;
 </script></body></html>
