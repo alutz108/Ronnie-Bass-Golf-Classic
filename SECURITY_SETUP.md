@@ -46,6 +46,17 @@ In the app, a phone with the wrong code should show "Not saved", and a phone wit
 ## Changing the code later
 Edit `config/access` in the console. Every phone is switched off until its owner enters the new code (this is the point: it also removes phones that should no longer have access).
 
+## Scorer codes (optional): one scorer per group, everyone else watches
+
+You can give each group's scorer their own code. A scorer code lets a phone enter, fix and submit scores. It does NOT let that phone change lineups, handicaps, awards, payouts or settings: only your commissioner code can. Everyone else uses the watch link (no code needed).
+
+1. Publish the updated `firestore.rules` from this repository (Firestore Database, Rules, paste, Publish).
+2. In Firestore, create a document: collection `config`, document ID `scorers`, one field named `codes`, type **array**, with each scorer's code as a **string** (text) item. Use a different code for each scorer, and none of them may equal your commissioner code.
+3. Give each scorer their code. They enter it exactly as you enter yours (More tab, Admin). The app works out which kind of code it is.
+4. To take a scorer away, delete their code from the `codes` list. That phone goes back to watch-only the next time it writes.
+
+Notes: phones that already have your commissioner code keep working exactly as before. The lineup lock on scorer phones is enforced in the app screens; the database itself enforces the roster, handicap, awards and settings lock.
+
 ## What this does not do
 - It is still one shared code: anyone who has it can edit everything (lineups, rosters, payouts, reset). Separate admin and scorer levels are the next step.
 - Records written by the old app still contain the old code until that record is written again by the new app. That is harmless once you change the code in Step 3.

@@ -20,11 +20,22 @@ service cloud.firestore {
 
     function signedIn() { return request.auth != null; }
     function secret() { return get(/databases/$(database)/documents/config/access).data.code; }
-    function isEditor() {
-      return signedIn()
-        && exists(/databases/$(database)/documents/writers/$(request.auth.uid))
-        && get(/databases/$(database)/documents/writers/$(request.auth.uid)).data.code == secret();
+    // Two kinds of code:
+    //   * The commissioner code (config/access, field code) can change everything.
+    //   * Scorer codes (config/scorers, field codes, a list of text values) can enter and fix scores, photos and bets,
+    //     but cannot change the roster, handicaps, rules, awards or settings (the meta records).
+    // A phone with no 'role' in its registration counts as a commissioner phone (how every phone registered before scorer codes existed).
+    function myWriter() { return get(/databases/$(database)/documents/writers/$(request.auth.uid)).data; }
+    function hasWriter() { return signedIn() && exists(/databases/$(database)/documents/writers/$(request.auth.uid)); }
+    function hasScorers() { return exists(/databases/$(database)/documents/config/scorers); }
+    function scorerCodes() { return get(/databases/$(database)/documents/config/scorers).data.codes; }
+    function isCommish() {
+      return hasWriter() && myWriter().get('role', 'c') == 'c' && myWriter().code == secret();
     }
+    function isScorer() {
+      return hasWriter() && hasScorers() && myWriter().get('role', 'c') == 's' && myWriter().code in scorerCodes();
+    }
+    function isEditor() { return isCommish() || isScorer(); }
 
     // The event code lives here. No phone may read or write it (the rules above can still use it).
     // Set it by hand in the Firebase console: collection config, document access, field code.
@@ -37,9 +48,11 @@ service cloud.firestore {
       allow read, delete: if false;
       allow create, update: if signedIn()
         && request.auth.uid == uid
-        && request.resource.data.keys().hasOnly(['code', 'ts'])
+        && request.resource.data.keys().hasOnly(['code', 'ts', 'role'])
         && request.resource.data.code is string
-        && request.resource.data.code == secret();
+        && (!('role' in request.resource.data) || request.resource.data.role in ['c', 's'])
+        && ((request.resource.data.get('role', 'c') == 'c' && request.resource.data.code == secret())
+            || (request.resource.data.get('role', 'c') == 's' && hasScorers() && request.resource.data.code in scorerCodes()));
     }
 
     // Scores: one record per match (m0 to m12), one field per player's scores and tees, plus the lineup.
@@ -116,10 +129,18 @@ service cloud.firestore {
     // Roster/names/rules (main) and shared settings, closed-event flag and archive (settings).
     match /meta/{docId} {
       allow read: if true;
-      allow create, update: if isEditor()
+      // Roster, handicaps, rules, awards and settings: commissioner only. A scorer phone may only raise the 'build' number
+      // (so every phone knows which copy of the app the event needs).
+      allow create: if isCommish()
         && docId in ['main', 'settings']
         && request.resource.data.keys().hasOnly(['j', 'v', 'build', 'code'])
         && request.resource.data.get('j', '').size() < 600000;
+      allow update: if docId in ['main', 'settings']
+        && request.resource.data.keys().hasOnly(['j', 'v', 'build', 'code'])
+        && request.resource.data.get('j', '').size() < 600000
+        && (isCommish()
+            || (isScorer() && docId == 'main'
+                && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['build', 'code'])));
       allow delete: if false;
     }
 
