@@ -434,9 +434,11 @@ const BUILD=33; // bump together with CACHE in sw.js on every release; a phone r
 let UPDREADY=false,STALE=false,DENIED=false,RRDEF=false,PENDM={},FRESH=false,KNOWNB=0,LSET=null,SMSG='',PAIRC=null,PAIRDAY=null,PAIRMSG='';
 const HELD={};
 const VIEWER=(()=>{try{if(PRACTICE)return false;const s=location.search,w=/[?&]watch(=|&|$)/.test(s)||location.hash=='#watch';if(/[?&]scorer(=|&|$)/.test(s))localStorage.removeItem('rbc_watch');else if(w)localStorage.setItem('rbc_watch','1');return !/[?&]scorer(=|&|$)/.test(s)&&(w||localStorage.getItem('rbc_watch')=='1')}catch(e){return false}})(),roBase=()=>VIEWER||SY=='ro'||STALE||!canEdit(),isRO=()=>roBase()||!!(typeof S==='object'&&S&&S.closed);
-let CODEOK=false;const codeHash=c=>{let h=5381;for(const x of String(c||''))h=((h<<5)+h+x.charCodeAt(0))|0;return String(h)};
-function loadCodeOk(){try{CODEOK=!!EVENT_CODE&&localStorage.getItem('rbc_codeok')===codeHash(EVENT_CODE)}catch(e){CODEOK=false}}
-function setCodeOk(v){CODEOK=!!v;try{if(v&&EVENT_CODE)localStorage.setItem('rbc_codeok',codeHash(EVENT_CODE));else localStorage.removeItem('rbc_codeok')}catch(e){}}
+let CODEOK=false,ROLE='c'; // ROLE: 'c' = commissioner code, 's' = scorer code (can score, cannot change lineups, handicaps, awards or settings)
+const codeHash=c=>{let h=5381;for(const x of String(c||''))h=((h<<5)+h+x.charCodeAt(0))|0;return String(h)};
+function loadCodeOk(){try{CODEOK=!!EVENT_CODE&&localStorage.getItem('rbc_codeok')===codeHash(EVENT_CODE);ROLE=localStorage.getItem('rbc_role')==='s'?'s':'c'}catch(e){CODEOK=false}}
+function setCodeOk(v){CODEOK=!!v;try{if(v&&EVENT_CODE){localStorage.setItem('rbc_codeok',codeHash(EVENT_CODE));localStorage.setItem('rbc_role',ROLE)}else localStorage.removeItem('rbc_codeok')}catch(e){}}
+function needC(){if(ROLE!=='s')return false;alert('Only the commissioner can change this (lineups, handicaps, awards, settings). You are signed in with a scorer code, which can enter and fix scores. Ask the commissioner.');return true}
 // Nobody edits anything (scores, lineups, teams, settings, photos) until this phone's access code has been checked against the database. Watch phones never edit. Practice mode is a private sandbox.
 const canEdit=()=>PRACTICE||(!VIEWER&&(CODEOK||FIREBASE_CONFIG.apiKey.indexOf('__')===0));
 const picAlt=s=>/^img\//.test(s)?s.slice(4):'img/'+s;
@@ -519,7 +521,7 @@ if(REGS=='denied')return 'Not accepted (the database said: '+(DIAG.reg2||DIAG.re
 async function authProbe(){if(DIAG.probe&&Date.now()-DIAG.probe.t<60000)return;DIAG.probe={t:Date.now(),r:'checking'};render();let r;try{const ctl=new AbortController(),to=setTimeout(()=>ctl.abort(),10000),res=await fetch('https://identitytoolkit.googleapis.com/v1/accounts:signUp?key='+encodeURIComponent(FIREBASE_CONFIG.apiKey),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({returnSecureToken:true}),signal:ctl.signal});clearTimeout(to);let j={};try{j=await res.json()}catch(e){}const m=(j.error&&j.error.message)||'';
  r=res.ok?'the sign-in service answered and allows anonymous sign-in, so the block is inside this browser (an extension, stored data, or the page itself)':m=='OPERATION_NOT_ALLOWED'||/ADMIN_ONLY/.test(m)?'the sign-in service answered: Anonymous sign-in is turned OFF in Firebase (Authentication, Sign-in method, Anonymous: switch it on)':/API key not valid|API_KEY|referer|referrer|blocked|PERMISSION_DENIED|IP address/i.test(m)||res.status==403?'the sign-in service refused this page ('+(m||'HTTP '+res.status)+'): check the API key in Google Cloud (Credentials): the website restriction must include this site and Identity Toolkit API must be allowed':'the sign-in service answered HTTP '+res.status+' '+m}catch(e){r='this browser could not reach identitytoolkit.googleapis.com ('+((e&&e.name)||'error')+'): a content blocker, VPN, antivirus scanner or the network is stopping it'}
  DIAG.probe={t:Date.now(),r};render()}
-const PAGEV=65; // the number of this copy of the page (matches the offline copy version in sw.js), shown so a person can tell which copy their browser is really running
+const PAGEV=67; // the number of this copy of the page (matches the offline copy version in sw.js), shown so a person can tell which copy their browser is really running
 let ACCDET=false;
 function accDiag(){const age=x=>x?Math.round((Date.now()-x)/1000)+'s ago':'never',e=Object.keys(DIAG.err||{}).map(k=>k+':'+DIAG.err[k].code).join(',')||'none';let sw='n/a';try{sw=navigator.serviceWorker&&navigator.serviceWorker.controller?'controlled':'none'}catch(x){}
 return ['Build '+BUILD+', page copy '+PAGEV+' (database wants '+KNOWNB+')','Browser: '+navigator.userAgent.slice(0,120),'Online: '+navigator.onLine,'Page: '+location.origin+location.pathname,'Library loaded: '+(typeof firebase!=='undefined')+(DIAG.sdk?' ('+DIAG.sdk+')':'')+', database object: '+!!DB+(DIAG.init?' ('+DIAG.init+')':'')+(DIAG.sdkErr?', last load error: '+DIAG.sdkErr:''),'Sign-in: '+(DIAG.auth||'in progress'+(DIAG.authT?' for '+Math.round((Date.now()-DIAG.authT)/1000)+'s':'')),'Sign-in test: '+(DIAG.probe?DIAG.probe.r:'not run yet'),'Code typed: '+EVENT_CODE.length+' characters, state '+REGS+', registration answer '+(DIAG.reg||'-')+', old-rules answer '+(DIAG.reg2||'-')+', last result '+(DIAG.regRes||'-'),'Last data from the database: events '+age(DIAG.snap&&DIAG.snap.meta)+', scores '+age(DIAG.snap&&DIAG.snap.match),'Listener errors: '+e,'Settings error: '+(DIAG.settings||'none'),'Database connection method: '+(DIAG.lp||'not set'),'Saved copy: '+sw].join('\n')}
@@ -736,11 +738,11 @@ const awards={};Object.keys(aw).forEach(n=>Object.keys(aw[n]).forEach(id=>{const
 const pay={};Object.entries(PAYL).forEach(([k,v])=>{const[ti,pi]=k.split('_').map(Number);if(v>0)pay[nm(ti,pi)]=Math.round(v*100)/100});
 return{v:1,year:EVENT_YEAR,ts:Date.now(),event:S.event,teams:S.teams.map(x=>({n:x.n,p:x.p.slice(),h:x.h.slice()})),total:t,win,days,awards,pay,
  ranks:res.players.map(p=>({n:p.nm,ti:p.ti,rank:p.rank,rbpr:+p.rbpr.toFixed(1),noData:!!p.noData})),allFinal:S.matches.every(mFin)}}
-function closeEvent(btn){if(isRO())return;const un=S.matches.map((m,i)=>[m,i]).filter(x=>!mFin(x[0]));
+function closeEvent(btn){if(isRO()||needC())return;const un=S.matches.map((m,i)=>[m,i]).filter(x=>!mFin(x[0]));
 if(un.length&&!btn.dataset.f){btn.dataset.f=1;btn.textContent='Close anyway ('+un.length+' not submitted)';return}
 if(!confirm('Close the event and archive '+EVENT_YEAR+'?\n\nScores, lineups, rosters and settings lock on every phone, and a permanent archive is saved. You can reopen the event if this was a mistake.'))return;
 S.archive=S.archive||{};S.archive[EVENT_YEAR]=buildArchive();S.closed={year:EVENT_YEAR,ts:Date.now()};lg('Event closed and archived');save();render()}
-function reopenEvent(){if(VIEWER||STALE||!canEdit()||!S.closed)return;if(!confirm('Reopen the event?\n\nScoring and settings unlock on every phone. The saved archive stays until you close the event again.'))return;S.closed=null;lg('Event reopened');save();render()}
+function reopenEvent(){if(VIEWER||STALE||!canEdit()||!S.closed||needC())return;if(!confirm('Reopen the event?\n\nScoring and settings unlock on every phone. The saved archive stays until you close the event again.'))return;S.closed=null;lg('Event reopened');save();render()}
 async function downloadArchive(y){const a=(S.archive||{})[y];if(!a)return;try{const txt=JSON.stringify({app:'ronnie-bass-classic-archive',version:1,archive:a}),name='ronnie-bass-archive-'+y+'.json',f=window.File?new File([txt],name,{type:'application/json'}):null;
 if(f&&navigator.canShare&&navigator.canShare({files:[f]})&&navigator.share){try{await navigator.share({files:[f],title:'Ronnie Bass Classic '+y+' archive'});return}catch(e){if(e&&e.name=='AbortError')return}}
 const l=document.createElement('a');l.href=URL.createObjectURL(new Blob([txt],{type:'application/json'}));l.download=name;document.body.appendChild(l);l.click();setTimeout(()=>{URL.revokeObjectURL(l.href);l.remove()},4000)}catch(e){}}
@@ -1175,11 +1177,11 @@ function rbSug(day){return day=='Sunday'?rbSuggestSingles(rbAll(),day):rbSuggest
 function rbGuard(day,idxs){const targets=S.matches.filter(x=>x.d==day),o=S.sc[day]||{};for(const i of idxs){const m=targets[i];if(!m)continue;
   const has=[0,1].some(ti=>m.l[ti].some(pi=>(o[ti+'_'+pi]||[]).some(v=>v!=null)));
   if(has||m.final)return 'Match '+(i+1)+' on '+day+' already has scores'+(m.final?' and was submitted':'')+'. Applying new pairings would leave those scores on the wrong players, so nothing was changed.'}return ''}
-function rbApplyPair(i,day){if(VIEWER||STALE||isRO())return;const sug=(PAIRC&&PAIRC.day==day&&PAIRC.sug)||rbSug(day);if(!sug)return;
+function rbApplyPair(i,day){if(VIEWER||STALE||isRO()||needC())return;const sug=(PAIRC&&PAIRC.day==day&&PAIRC.sug)||rbSug(day);if(!sug)return;
 const msg=rbGuard(day,[i]);if(msg){PAIRMSG=msg;render();return}
 const m=sug.matches[i],targets=S.matches.filter(x=>x.d==day);let mi=targets[i]?S.matches.indexOf(targets[i]):-1;if(mi<0)return;
 S.matches[mi].l=[m[0].map(p=>p.pi),m[1].map(p=>p.pi)];PAIRMSG='Applied match '+(i+1)+'.';save();render()}
-function rbApplyAll(day){if(VIEWER||STALE||isRO())return;const sug=(PAIRC&&PAIRC.day==day&&PAIRC.sug)||rbSug(day);if(!sug)return;
+function rbApplyAll(day){if(VIEWER||STALE||isRO()||needC())return;const sug=(PAIRC&&PAIRC.day==day&&PAIRC.sug)||rbSug(day);if(!sug)return;
 const idx=sug.matches.map((_,i)=>i),msg=rbGuard(day,idx);if(msg){PAIRMSG=msg;render();return}
 const targets=S.matches.filter(x=>x.d==day);idx.forEach(i=>{const mi=S.matches.indexOf(targets[i]);if(mi>=0)S.matches[mi].l=[sug.matches[i][0].map(p=>p.pi),sug.matches[i][1].map(p=>p.pi)]});
 PAIRMSG='Applied all '+idx.length+' matches for '+day+'.';save();render()}
@@ -1297,20 +1299,20 @@ S.teams.forEach((t,ti)=>{h+=`<button class="op" onclick="setS(${mi},${si},'${C(t
 h+=`<button class="op" onclick="setS(${mi},${si},'H')">Halved</button><button class="op" onclick="setS(${mi},${si})">Clear result</button>`;sheet(h)}
 function setS(mi,si,w){const m=S.matches[mi],ti=w=='A'?0:1;m.s[si]=w?{w}:null;
 lg(`${lab(mi)} ${SEG[si]}: ${!w?'cleared':w=='H'?'halved':S.teams[ti].n+' won'}`);shut();render()}
-function lineup(mi){if(isRO())return;const m=S.matches[mi];let h=`<h3>${lab(mi)} players</h3><p class="mu">Pick ${m.n} per team from the rosters. Players already in another ${m.d} match are locked.</p>`;
+function lineup(mi){if(isRO()||needC())return;const m=S.matches[mi];let h=`<h3>${lab(mi)} players</h3><p class="mu">Pick ${m.n} per team from the rosters. Players already in another ${m.d} match are locked.</p>`;
 const cs0=COURSE[m.d];
 S.teams.forEach((t,ti)=>{h+=`<div class="sec" style="margin:12px 0 8px">${esc(t.n)} (${m.l[ti].length}/${m.n})</div>`+t.p.map((p,pi)=>{const on=m.l[ti].includes(pi),ot=S.matches.findIndex((q,qi)=>qi!=mi&&q.d==m.d&&q.l[ti].includes(pi));
 const ch0=cs0&&pidx(t.h[pi])!=null?chd({d:m.d,l:m.l},ti,pi):null;
 const info=[t.h[pi]?'Index '+t.h[pi]:'',ch0!=null?'CH '+ch0+' ('+teeOfD(m.d,ti,pi)+')':'',t.c[pi]].filter(Boolean).join(' · ');
 return `<button class="op" ${ot>=0?'disabled style="opacity:.45"':on?'style="border-color:var(--'+V(ti)+');border-width:3px"':''} onclick="tg(${mi},${ti},${pi})">${on?'✓ ':''}${esc(p)}${info?'<br><small>'+esc(info)+'</small>':''}${ot>=0?'<br><small>In '+lab(ot)+'</small>':''}</button>`}).join('')});
 sheet(h+`<button class="op go" onclick="shut();render()">Done</button>`)}
-function tg(mi,ti,pi){if(isRO())return;const m=S.matches[mi],l=m.l[ti],k=l.indexOf(pi);if(k>=0){l.splice(k,1)}else{const used=S.matches.some((q,qi)=>qi!=mi&&q.d==m.d&&q.l[ti].includes(pi));if(!used&&l.length<m.n)l.push(pi)}sync(m,mi);save();lineup(mi)}
+function tg(mi,ti,pi){if(isRO()||needC())return;const m=S.matches[mi],l=m.l[ti],k=l.indexOf(pi);if(k>=0){l.splice(k,1)}else{const used=S.matches.some((q,qi)=>qi!=mi&&q.d==m.d&&q.l[ti].includes(pi));if(!used&&l.length<m.n)l.push(pi)}sync(m,mi);save();lineup(mi)}
 let AK;
 function award(k){AK=k;const v=S.awards[k]||{};let h=`<h3>${TT[k]}</h3><p class="mu">Who gets it?</p>`;
 if(k=='ctp'||k=='ld')h+=`<input class="in" id="ad" placeholder="Details, e.g. Match 2, Hole 14" value="${esc(v.d)}" style="margin-bottom:12px">`;
 S.teams.forEach((t,ti)=>t.p.forEach((p,pi)=>h+=`<button class="op" onclick="setA(${ti},${pi})"><span class="d" style="background:var(--${V(ti)})"></span>${esc(p)}</button>`));
 h+=`<button class="op" onclick="setA()">Clear</button>`;sheet(h)}
-function setA(t,p){if(isRO())return;const d=$('#ad');if(t==null){delete S.awards[AK];lg(TT[AK]+' cleared')}else{S.awards[AK]={t,p,d:d?d.value.trim():''};lg(TT[AK]+': '+S.teams[t].p[p])}shut();render()}
+function setA(t,p){if(isRO()||needC())return;const d=$('#ad');if(t==null){delete S.awards[AK];lg(TT[AK]+' cleared')}else{S.awards[AK]={t,p,d:d?d.value.trim():''};lg(TT[AK]+': '+S.teams[t].p[p])}shut();render()}
 let PAYL={};
 function usd(x){return '$'+(Math.round(x*100)%100?x.toFixed(2):Math.round(x).toLocaleString())}
 function pay27(ti,pi){payoutsPage();return PAYL[ti+'_'+pi]||0}
@@ -1491,7 +1493,7 @@ S.matches.forEach(m=>{const l=m.l[ti],k=l.indexOf(pi);if(k>=0)l.splice(k,1);m.l[
 Object.keys(S.awards).forEach(k=>{const a=S.awards[k];if(a.t==ti){if(a.p==pi)delete S.awards[k];else if(a.p>pi)a.p--}});
 Object.values(S.sc).forEach(o=>{const n={};Object.keys(o).forEach(k=>{const[t,p]=k.split('_').map(Number);if(t!=ti||p<pi)n[k]=o[k];else if(p>pi)n[t+'_'+(p-1)]=o[k]});Object.keys(o).forEach(k=>delete o[k]);Object.assign(o,n)});
 S.matches.forEach((m,i)=>sync(m,i));render()}
-function reset(b){if(S.closed)return;if(!b.dataset.c){b.dataset.c=1;b.textContent='Tap again to clear every point and award';return}
+function reset(b){if(S.closed||needC())return;if(!b.dataset.c){b.dataset.c=1;b.textContent='Tap again to clear every point and award';return}
 S.matches.forEach(m=>m.s=m.s.map(()=>null));S.awards={};S.sc={};lg('All scores reset');render()}
 const TEET={Friday:[['12:20 PM'],['12:30 PM'],['12:40 PM','12:50 PM']],Saturday:[['10:10 AM'],['10:20 AM'],['10:30 AM','10:40 AM']]};
 const TEETD={Sunday:['8:30 AM','8:40 AM','8:50 AM','9:00 AM']}; // Sunday: tee times for the four playing groups, shown once for the day
@@ -1529,6 +1531,7 @@ ${aw('Sunshine','most points won by a player on the leading team.')}${aw('Gerry 
 ${aw('The Alpha','lowest net score for the round.')}${aw('The Beta','highest net score for the round.')}${aw('Birdie Machine','most birdies, counted on gross score (one under par; eagles do not count).')}${aw('Mr. Consistent','longest run of straight holes at net par.')}${aw('Hot Start','best net score over holes 1 to 5 (all five holes must be scored).')}${aw('The Closer','best net score over holes 14 to 18 (all five holes must be scored).')}${aw('Hacker','most holes at net bogey or worse.')}
 </div>`}
 function stripCard(h,title){const a=h.indexOf('<div class="card"><h2>'+title+'</h2>');if(a<0)return h;let d=0,e=a;const re=/<div\b|<\/div>/g;re.lastIndex=a;let m;while((m=re.exec(h))){if(m[0]=='</div>'){d--;if(d==0){e=re.lastIndex;break}}else d++}return h.slice(0,a)+h.slice(e)}
+function scorerPage(){return `<div class="card"><h2>Scorer phone</h2><p class="mu" style="margin:6px 0 10px">This phone is signed in with a scorer code. It can enter, fix and submit scores for any match. Lineups, handicaps, awards, payouts and settings can only be changed with the commissioner's code.</p><button class="add" onclick="changeCode()">Change access code</button></div>`}
 function admin(){let h=adminAll();if(S.closed){const k0=h.indexOf('<div class="card" style="border-color:var(--gold);border-width:2px"><h2>Event closed</h2>');if(k0>=0){let d=0,e=k0;const re=/<div\b|<\/div>/g;re.lastIndex=k0;let m;while((m=re.exec(h))){if(m[0]=='</div>'){d--;if(d==0){e=re.lastIndex;break}}else d++}const cc=h.slice(k0,e);h=cc+'<fieldset disabled style="border:0;padding:0;margin:0;min-width:0">'+h.slice(0,k0)+h.slice(e)+'</fieldset>'}}if(PRACTICE)['Access code','Shared settings','Share a watch link','Backup','This phone'].forEach(x=>{h=stripCard(h,x)});const k=h.indexOf('<div class="card"><h2>Nassau setup</h2>');h=k<0?practiceCard()+h:h.slice(0,k)+practiceCard()+h.slice(k);const k2=h.indexOf('<div class="card"><h2>Handicap allowance</h2>');return k2<0?h+rosterCheck()+hcalcCard():h.slice(0,k2)+rosterCheck()+hcalcCard()+h.slice(k2)}
 // Handicap calculator (Admin): an estimate from past scores by the World Handicap System table, laid out like calculator.net's Golf Handicap Calculator.
 const hcBlank=()=>Array.from({length:20},()=>({cr:'',sl:'',g:'',n:'',p:''}));
@@ -1560,8 +1563,8 @@ function hcCIn(k,v){HCA.c[k]=v;hcCoUpdate()}
 function hcCoUpdate(){const e=document.getElementById('hcco');if(e)e.innerHTML=hcCoHtml()}
 function hcCoHtml(){const c=HCA.c,ix=hcIx(c.ix),cr=hcN(c.cr),sl=hcN(c.sl),par=hcN(c.par);if(ix==null||cr==null||sl==null||par==null||sl<55||sl>155)return '<p class="mu" style="margin:8px 0 0">Enter an index, the course rating, the slope and the par.</p>';return `<div class="hcix"><span>Course handicap</span><b>${hcCourse(ix,cr,sl,par)}</b></div>`}
 function hcUpdate(){const e=document.getElementById('hcres');if(e)e.innerHTML=hcResHtml()}
-function hcSubmit(){if(isRO())return;const R=hcCalc(HCA.r);if(!R.res||!HCA.pl)return;const[ti,pi]=HCA.pl.split('_').map(Number);if(!S.teams[ti]||S.teams[ti].p[pi]==null)return;const prev=S.teams[ti].h[pi];S.teams[ti].h[pi]=hcFmt(R.res.idx);HCA.undo={ti,pi,prev};HCA.done=S.teams[ti].p[pi]+' is now '+hcFmt(R.res.idx)+' (was '+prev+').';hcStore();save();render()}
-function hcUndo(){if(isRO()||!HCA.undo)return;const u=HCA.undo;S.teams[u.ti].h[u.pi]=u.prev;HCA.done=S.teams[u.ti].p[u.pi]+' is back to '+u.prev+'.';HCA.undo=null;save();render()}
+function hcSubmit(){if(isRO()||needC())return;const R=hcCalc(HCA.r);if(!R.res||!HCA.pl)return;const[ti,pi]=HCA.pl.split('_').map(Number);if(!S.teams[ti]||S.teams[ti].p[pi]==null)return;const prev=S.teams[ti].h[pi];S.teams[ti].h[pi]=hcFmt(R.res.idx);HCA.undo={ti,pi,prev};HCA.done=S.teams[ti].p[pi]+' is now '+hcFmt(R.res.idx)+' (was '+prev+').';hcStore();save();render()}
+function hcUndo(){if(isRO()||needC()||!HCA.undo)return;const u=HCA.undo;S.teams[u.ti].h[u.pi]=u.prev;HCA.done=S.teams[u.ti].p[u.pi]+' is back to '+u.prev+'.';HCA.undo=null;save();render()}
 function hcResHtml(){const R=hcCalc(HCA.r),n=R.list.length;let h='';
  if(R.notes.length)h+=`<p style="margin:8px 0 0;font-size:13px;color:var(--red)">${R.notes.map(esc).join('<br>')}</p>`;
  if(!R.res)return h+`<p class="mu" style="margin:8px 0 0">${n} of 3 rounds ready. Enter at least 3 rounds (54 holes) to get an index.</p>`;
@@ -1669,7 +1672,7 @@ applyCrsx();S.matches.forEach((m,mi)=>{if(k==m.d||(k.indexOf('/')>0&&m.d=='Sunda
 function crsCard(){const keys=[['Friday','Friday'],['Saturday','Saturday'],[S.crs.Sunday||'','Sunday']].filter(x=>x[0]&&crsOf(x[0]));
 return `<div class="card"><h2>Course data check</h2><p class="mu">These tee ratings and slopes decide every player's course handicap and so the strokes. Compare them with the scorecard at the course and correct any that differ. A change goes to every phone and the strokes update straight away.</p>`+keys.map(([k,d])=>{const c=crsOf(k),tot=n=>c.tees[n].y.reduce((a,b)=>a+b,0);return `<h3 style="margin:12px 0 4px;font-size:16px">${esc(d)}: ${esc(c.n)}</h3><p class="mu" style="margin:0 0 6px;font-size:13px">Par ${c.p}</p>`+Object.keys(c.tees).map(n=>`<div class="hi" style="display:flex;justify-content:space-between;align-items:center;gap:8px"><span style="min-width:0"><b>${esc(n)}</b><br><small class="mu">${tot(n)} yds${c.def==n?' \u00b7 default':''}</small></span><span style="display:flex;gap:6px;align-items:center"><input class="opt" type="number" step="0.1" min="55" max="85" value="${c.tees[n].r}" onchange="setCrsx('${k.replace(/'/g,'')}','${n}','r',this.value)" aria-label="${esc(d+' '+n+' course rating')}" style="width:72px"><input class="opt" type="number" step="1" min="55" max="155" value="${c.tees[n].s}" onchange="setCrsx('${k.replace(/'/g,'')}','${n}','s',this.value)" aria-label="${esc(d+' '+n+' slope')}" style="width:64px"></span></div>`).join('')+(S.crsx&&S.crsx[k]?`<p class="mu" style="margin:6px 0 0;font-size:13px">Changed from the built-in numbers: ${Object.keys(S.crsx[k]).map(esc).join(', ')}.</p>`:'')}).join('')+`<p class="mu" style="margin:12px 0 0;font-size:13px">Rating first, then slope. Heads up: the Black Bear / Grizzly numbers built in here (Championship 70.4 / 126) are lower than the figures some sites publish for that combination (about 72.0 to 72.7 / 130), and I could not confirm the club's official numbers. Check the Sunday scorecard before play.</p></div>`}
 function setCourse(v){if(isRO())return;S.crs.Sunday=v;S.matches.forEach((m,mi)=>{if(m.d=='Sunday')sync(m,mi)});save();render()}
-function shareSettings(){if(isRO())return;LSET=null;dirty('settings.settings');SMSG='This phone\'s settings are now the ones every phone uses.';pa();render()}
+function shareSettings(){if(isRO()||needC())return;LSET=null;dirty('settings.settings');SMSG='This phone\'s settings are now the ones every phone uses.';pa();render()}
 function setAllow(k,v){if(isRO())return;S.allow[k]=+v;S.matches.forEach((m,mi)=>sync(m,mi));save();render()}
 function setPay(d,k,v){if(isRO())return;const x=parseFloat(v)||0;if(k)S.pay[d][k]=x;else S.pay[d]=x;save()}
 function pts(mi,d){const s=S.matches[mi].s;if(d>0&&s.length<9)s.push(null);if(d<0&&s.length>1)s.pop();render()}
@@ -2040,6 +2043,7 @@ if((LP[key]===undefined||LP[key]===null)&&LBASE[key]!==undefined&&val===LBASE[ke
 if(DRT[key]&&val===LP[key]&&!TM[key]&&!BZ[key]){clean(key);return}
 if(val!==LP[key]&&!TM[key]){TM[key]=setTimeout(()=>fl('m'+i,field),field=='struct'?500:field.slice(0,3)=='sc_'?250:900);dirty(key)}})})}
 async function fl(docId,field){if(PRACTICE)return;const key=docId+'.'+field;delete TM[key];
+if(ROLE==='s'&&(field=='meta'||field=='settings')){clean(key);return} // a scorer code may not change the roster, handicaps or settings, so this phone never tries (a refused write would turn it view-only)
 if(BZ[key]){TM[key]=setTimeout(()=>fl(docId,field),400);return}BZ[key]=1;
 const val=curVal(docId,field),v=nextV(key);
 try{
@@ -2113,9 +2117,11 @@ try{const u=firebase.auth().currentUser;
  if(!u){res='pending';DIAG.reg='noauth'}
  else{
   const e=await att(()=>withT(DB.doc('writers/'+u.uid).set({code:EVENT_CODE,ts:Date.now()},{}),10000)); // locked-down rules: register this phone with the code (the rules only accept a code stored as text)
-  if(!e){CODE_NUM=false;res='ok'}
+  if(!e){CODE_NUM=false;ROLE='c';res='ok'}
   else{DIAG.reg=e.code||e.message||'error';
-   if(tr(e))res='pending';
+   let sc=false;if(e.code=='permission-denied'&&!STALE){const e2=await att(()=>withT(DB.doc('writers/'+u.uid).set({code:EVENT_CODE,ts:Date.now(),role:'s'},{}),10000));if(!e2){sc=true;CODE_NUM=false;ROLE='s';res='ok'}} // not the commissioner code: is it a scorer code?
+   if(sc){}
+   else if(tr(e))res='pending';
    else if(STALE||!(DIAG.snap.meta||DIAG.snap.match))res='pending';
    else{ // the database is on the old rules (or the code is wrong): the same code check, done by a harmless write
     let e3=await att(()=>withT(DB.doc('meta/main').set({build:Math.max(KNOWNB,BUILD),code:EVENT_CODE},{merge:true}),10000));
@@ -2180,7 +2186,7 @@ const c=apField('settings','settings',dd.j,dd.v);if(!d.metadata.fromCache)f3=0;i
 subMatch();subMeta();subSet();
 DB.collection('playerphotos').onSnapshot(sn=>{let ch=false;sn.docs.forEach(d=>{const data=d.data(),im=data&&/^[01]_[0-6]$/.test(d.id)?SAFEIMG(data.img):'';if(im&&PPICS[d.id]!==im){PPICS[d.id]=im;ch=true}});if(ch){savePPics();rr()}},()=>{});
 pa()}
-function more(){if(MS)return `<button class="add" style="margin-bottom:12px" onclick="MS=null;render()">← More</button>`+(MS=='h'?histPage():MS=='r'?rules():MS=='th'?themePage():MS=='i'?installPage():MS=='ph'?photosPage():MS=='pw'?rbPage():MS=='pwd'?rbDetail(PWD.ti,PWD.pi):MS=='pair'?rbPairPage():MS=='lb'?leaderboardPage():MS=='pay'?payoutsPage():MS=='bet'?betPage():MS=='rc'?recapPage():MS=='arc'?archivePage(ARCY):VIEWER?'':(canEdit()?admin():accessPage()));
+function more(){if(MS)return `<button class="add" style="margin-bottom:12px" onclick="MS=null;render()">← More</button>`+(MS=='h'?histPage():MS=='r'?rules():MS=='th'?themePage():MS=='i'?installPage():MS=='ph'?photosPage():MS=='pw'?rbPage():MS=='pwd'?rbDetail(PWD.ti,PWD.pi):MS=='pair'?rbPairPage():MS=='lb'?leaderboardPage():MS=='pay'?payoutsPage():MS=='bet'?betPage():MS=='rc'?recapPage():MS=='arc'?archivePage(ARCY):VIEWER?'':(canEdit()?(ROLE==='s'?scorerPage():admin()):accessPage()));
 return `<div class="card" style="padding:4px 14px">`+[['pw','Power rankings','All 14 players ranked 1 to 14'],['h','History','All-time records and the scoring log'],['pay','Payouts','Who wins the side-bet pots'],['bet','Betting','Live odds on the weekend'],['r','Rules','Format, scoring and awards'],['ph','Photo album','Trip photos, one album per year'],['th','Appearance','Light, dark or match your device'],['i','Install app','Add to your home screen'],['a','Admin','Event name, access code, Nassau points and reset']].filter(a=>!(VIEWER&&a[0]=='a')).map(a=>a[0]=='a'&&!VIEWER&&!canEdit()?['a','Access code','Enter the code to score and edit']:a).concat(VIEWER?[['si','Scorer sign-in','Switch this phone to scoring']]:[]).map(([k,t,d])=>`<button class="mi" onclick="${k=='si'?'scorerSignIn()':k=='cc'?'changeCode()':`MS='${k}';${k=='ph'?'pSub(PY);':''}render();scrollTo(0,0)`}"><span><b>${t}</b><small>${d}</small></span><i>›</i></button>`).join('')+`</div>`}
 let INSTALLP=null,INSTALLED=false;
 try{
