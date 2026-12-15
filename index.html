@@ -521,7 +521,7 @@ if(REGS=='denied')return 'Not accepted (the database said: '+(DIAG.reg2||DIAG.re
 async function authProbe(){if(DIAG.probe&&Date.now()-DIAG.probe.t<60000)return;DIAG.probe={t:Date.now(),r:'checking'};render();let r;try{const ctl=new AbortController(),to=setTimeout(()=>ctl.abort(),10000),res=await fetch('https://identitytoolkit.googleapis.com/v1/accounts:signUp?key='+encodeURIComponent(FIREBASE_CONFIG.apiKey),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({returnSecureToken:true}),signal:ctl.signal});clearTimeout(to);let j={};try{j=await res.json()}catch(e){}const m=(j.error&&j.error.message)||'';
  r=res.ok?'the sign-in service answered and allows anonymous sign-in, so the block is inside this browser (an extension, stored data, or the page itself)':m=='OPERATION_NOT_ALLOWED'||/ADMIN_ONLY/.test(m)?'the sign-in service answered: Anonymous sign-in is turned OFF in Firebase (Authentication, Sign-in method, Anonymous: switch it on)':/API key not valid|API_KEY|referer|referrer|blocked|PERMISSION_DENIED|IP address/i.test(m)||res.status==403?'the sign-in service refused this page ('+(m||'HTTP '+res.status)+'): check the API key in Google Cloud (Credentials): the website restriction must include this site and Identity Toolkit API must be allowed':'the sign-in service answered HTTP '+res.status+' '+m}catch(e){r='this browser could not reach identitytoolkit.googleapis.com ('+((e&&e.name)||'error')+'): a content blocker, VPN, antivirus scanner or the network is stopping it'}
  DIAG.probe={t:Date.now(),r};render()}
-const PAGEV=71; // the number of this copy of the page (matches the offline copy version in sw.js), shown so a person can tell which copy their browser is really running
+const PAGEV=72; // the number of this copy of the page (matches the offline copy version in sw.js), shown so a person can tell which copy their browser is really running
 let ACCDET=false;
 function accDiag(){const age=x=>x?Math.round((Date.now()-x)/1000)+'s ago':'never',e=Object.keys(DIAG.err||{}).map(k=>k+':'+DIAG.err[k].code).join(',')||'none';let sw='n/a';try{sw=navigator.serviceWorker&&navigator.serviceWorker.controller?'controlled':'none'}catch(x){}
 return ['Build '+BUILD+', page copy '+PAGEV+' (database wants '+KNOWNB+')','Browser: '+navigator.userAgent.slice(0,120),'Online: '+navigator.onLine,'Page: '+location.origin+location.pathname,'Library loaded: '+(typeof firebase!=='undefined')+(DIAG.sdk?' ('+DIAG.sdk+')':'')+', database object: '+!!DB+(DIAG.init?' ('+DIAG.init+')':'')+(DIAG.sdkErr?', last load error: '+DIAG.sdkErr:''),'Sign-in: '+(DIAG.auth||'in progress'+(DIAG.authT?' for '+Math.round((Date.now()-DIAG.authT)/1000)+'s':'')),'Sign-in test: '+(DIAG.probe?DIAG.probe.r:'not run yet'),'Code typed: '+EVENT_CODE.length+' characters, state '+REGS+', registration answer '+(DIAG.reg||'-')+', old-rules answer '+(DIAG.reg2||'-')+', last result '+(DIAG.regRes||'-'),'Last data from the database: events '+age(DIAG.snap&&DIAG.snap.meta)+', scores '+age(DIAG.snap&&DIAG.snap.match),'Listener errors: '+e,'Settings error: '+(DIAG.settings||'none'),'Database connection method: '+(DIAG.lp||'not set'),'Saved copy: '+sw].join('\n')}
@@ -546,7 +546,7 @@ m.querySelectorAll('.ov,.sgw').forEach(e=>{if(!e.hasAttribute('tabindex')){e.tab
 function render0(){if(CRXS!==JSON.stringify(S.crsx||{}))applyCrsx();save();const c=calc();
 $('#lbl').textContent=LB[tab=='o'&&MS?MS:tab];$('#ev').textContent=S.event;
 document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.t==tab));
-$('#main').innerHTML=noticeHtml()+({a:admin,r:rules,s:()=>stand(c),m:()=>LV?liveView():matches(),h:histPage,l:leaderboardPage,t:players,o:more})[tab]();if(!(tab=='o'&&MS=='pair')){PAIRC=null;PAIRMSG='';PAIRDAY=null}if(tab=='o'&&MS=='a'&&!VIEWER&&canEdit())accordion();a11yPass();swipeInit();document.body.classList.toggle('live',!!(LV&&tab=='m'));if(LV&&tab=='m')setTimeout(()=>{ctr();lvScroll()},0)}
+$('#main').innerHTML=noticeHtml()+({a:admin,r:rules,s:()=>stand(c),m:()=>LV?liveView():matches(),h:histPage,l:leaderboardPage,t:players,o:more})[tab]();if(!(tab=='o'&&MS=='pair')){PAIRC=null;PAIRMSG='';PAIRDAY=null;PAIRRANK=0}if(tab=='o'&&MS=='a'&&!VIEWER&&canEdit())accordion();a11yPass();swipeInit();document.body.classList.toggle('live',!!(LV&&tab=='m'));if(LV&&tab=='m')setTimeout(()=>{ctr();lvScroll()},0)}
 let ADMOPEN={};
 function admAll(v){document.querySelectorAll('#main details.acc').forEach(d=>{d.open=v;ADMOPEN[d.dataset.k]=v})}
 function accordion(){const m=document.getElementById('main');if(!m)return;const cards=[...m.children].filter(c=>c.classList&&c.classList.contains('card')&&c.firstElementChild&&c.firstElementChild.tagName=='H2');if(!cards.length)return;
@@ -1132,14 +1132,16 @@ S.matches.forEach(m=>{if(DAYS.indexOf(m.d)>=idx)return;if(m.n!=3)return;if(!m.l[
   m.l.forEach((l,ti)=>l.forEach(pi=>{const n=S.teams[ti].p[pi];set.add(AL[n]||n)}))});
 return set}
 
-function rbSuggestBestBall(res,day){const P=res.players,L=P.filter(p=>p.ti==0),G=P.filter(p=>p.ti==1);
+const PAIRK=8; // how many different pairing options the Recalculate button cycles through
+let PAIRRANK=0;
+function rbSuggestBestBall(res,day,rank){rank=rank||0;const P=res.players,L=P.filter(p=>p.ti==0),G=P.filter(p=>p.ti==1);
 if(L.length!=G.length||L.length<7)return null;
 const fam=rbFamiliarity(day),trioAlumni=rbTrioAlumni(day);
 const groupings=team=>{const out=[];rbCombos(team,3).forEach(tr=>{const rest=team.filter(p=>!tr.includes(p));[[[0,1],[2,3]],[[0,2],[1,3]],[[0,3],[1,2]]].forEach(sp=>out.push({tr,p1:sp[0].map(i=>rest[i]),p2:sp[1].map(i=>rest[i])}))});return out};
 const gl=groupings(L),gg=groupings(G);
 const famPenalty=(g1,g2)=>{let s=0;g1.forEach(a=>g2.forEach(b=>s+=fam.get(a.n,b.n)));return s};
 const withinPenalty=g=>{let s=0;for(let i=0;i<g.length;i++)for(let j=i+1;j<g.length;j++)s+=fam.get(g[i].n,g[j].n);return s};
-let best=null;
+let best=null;const cand=[];
 gl.forEach(a=>gg.forEach(b=>[[0,1],[1,0]].forEach(([x,y])=>{
   const m1=[a.p1,b[x?'p2':'p1']],m2=[a.p2,b[x?'p1':'p2']],m3=[a.tr,b.tr];
   const sum=g=>{const r=g.map(p=>p.rbpr);return r.reduce((s,x)=>s+x,0)+g.length*bbSynergy(r,g.map(p=>p.n))};
@@ -1150,16 +1152,19 @@ gl.forEach(a=>gg.forEach(b=>[[0,1],[1,0]].forEach(([x,y])=>{
     +famPenalty(m3[0],m3[1])*4+withinPenalty(m3[0])*4+withinPenalty(m3[1])*4;
   const trioRepeat=[...a.tr,...b.tr].filter(p=>trioAlumni.has(p.n)).length*300;
   const score=balance+repeat+trioRepeat;
-  if(!best||score<best.score)best={matches:[m1,m2,m3],diffs,score,trioRepeat}})));
-return best}
+  const r={matches:[m1,m2,m3],diffs,score,trioRepeat};if(!best||score<best.score)best=r;if(rank)cand.push(r)})));
+if(!rank)return best;
+cand.sort((x,y)=>x.score-y.score);const seen=new Set(),opts=[];for(const c of cand){const key=c.matches.map(m=>m.map(g=>g.map(p=>p.n).sort().join('+')).join('/')).sort().join('|');if(seen.has(key))continue;seen.add(key);opts.push(c);if(opts.length>=PAIRK)break}
+const o=opts[rank%opts.length]||best;o.rankOf=opts.length;return o}
 
-function rbSuggestSingles(res,day){const P=res.players,L=P.filter(p=>p.ti==0),G=P.filter(p=>p.ti==1);
+function rbSuggestSingles(res,day,rank){rank=rank||0;const P=res.players,L=P.filter(p=>p.ti==0),G=P.filter(p=>p.ti==1);
 if(L.length!=G.length)return null;
-const fam=rbFamiliarity(day);let best=null;
+const fam=rbFamiliarity(day);let best=null;const cand=[];
 rbPermutations(L.length).forEach(perm=>{let obj=0,rep=0;perm.forEach((gi,li)=>{const d=L[li].rbpr-G[gi].rbpr;obj+=d*d;rep+=fam.get(L[li].n,G[gi].n)*500});
-  const score=obj+rep;if(!best||score<best.score)best={perm,score}});
+  const score=obj+rep;if(!best||score<best.score)best={perm,score};if(rank)cand.push({perm,score})});
+if(rank){cand.sort((x,y)=>x.score-y.score);const opts=cand.slice(0,PAIRK);best=opts[rank%opts.length]||best;best.rankOf=opts.length}
 const raw=best.perm.map((gi,li)=>[[L[li]],[G[gi]]]),gr=rbSundayGroups(raw),matches=gr.order.map(i=>raw[i]);let k=0;const groups=gr.groups.map(g=>g.map(()=>k++));
-return{matches,groups,groupCost:gr.cost,diffs:matches.map(m=>Math.abs(m[0][0].rbpr-m[1][0].rbpr))}}
+return{matches,groups,groupCost:gr.cost,diffs:matches.map(m=>Math.abs(m[0][0].rbpr-m[1][0].rbpr)),rankOf:best.rankOf}}
 
 // Sunday physical playing groups (4,4,3,3), independent of who's actually paired 1v1 for scoring -
 // maximizes new company: greedy, minimizes total familiarity (this weekend weighted heavy) within each group.
@@ -1176,7 +1181,7 @@ return{groups,order:[].concat(...groups),cost:best.c}}
 function rbPairPage(){const res=rbAll(),day=PAIRDAY||curDay();
 let h=`<button class="add" style="margin-bottom:12px" onclick="MS='pw';render();scrollTo(0,0)">\u2190 Power Rankings</button>`;
 h+=`<div class="card"><h2>Optimize Pairings \u00b7 ${esc(day)}</h2><p class="mu" style="margin:0">Built from current RBPR for ${esc(day)} only. Nothing changes until you tap Apply. Once ${esc(day)} is finished, come back and hit this again for the next round.</p><div style="display:flex;gap:6px;margin-top:10px">${DAYS.map(d=>`<button class="${d==day?'op go':'op'}" style="flex:1;margin:0;padding:8px 0;text-align:center" onclick="rbPairDay('${d}')">${d}</button>`).join('')}</div></div>${PAIRMSG?`<div class="card" style="padding:10px 14px;border-color:var(--gold)"><p style="margin:0">${esc(PAIRMSG)}</p></div>`:''}`;
-const isSun=day=='Sunday';const rsig=res.players.map(p=>p.nm+':'+p.rbpr.toFixed(2)).join('|');if(!(PAIRC&&PAIRC.day==day&&PAIRC.sig==rsig))PAIRC={day,sig:rsig,sug:isSun?rbSuggestSingles(res,day):rbSuggestBestBall(res,day)};const sug=PAIRC.sug;
+const isSun=day=='Sunday';const rsig=res.players.map(p=>p.nm+':'+p.rbpr.toFixed(2)).join('|');if(!(PAIRC&&PAIRC.day==day&&PAIRC.sig==rsig&&PAIRC.rank==PAIRRANK))PAIRC={day,sig:rsig,rank:PAIRRANK,sug:isSun?rbSuggestSingles(res,day,PAIRRANK):rbSuggestBestBall(res,day,PAIRRANK)};const sug=PAIRC.sug;
 if(!sug){h+=`<div class="card"><p class="mu" style="margin:0">Need 7 players with handicaps on each team to suggest ${isSun?'singles':'best ball'} pairings.</p></div>`;return h}
 if(!VIEWER)h+=`<div class="card" style="padding:12px 14px"><button class="op go" style="width:100%;margin:0" onclick="rbApplyAll('${day}')">Apply all ${sug.matches.length} matches</button><button class="op" style="width:100%;margin:8px 0 0;text-align:center" onclick="rbRecalc()">Recalculate</button><p class="mu" style="margin:8px 0 0;font-size:13px">The suggestion stays fixed while you apply it, so the matches always fit together. It refuses to change a match that already has scores.</p></div>`;
 sug.matches.forEach((m,i)=>{const sum=g=>g.reduce((s,p)=>s+p.rbpr,0),a=sum(m[0]),b=sum(m[1]);
@@ -1201,9 +1206,8 @@ function rbApplyAll(day){if(VIEWER||STALE||isRO()||needC())return;const sug=(PAI
 const idx=sug.matches.map((_,i)=>i),msg=rbGuard(day,idx);if(msg){PAIRMSG=msg;render();return}
 const targets=S.matches.filter(x=>x.d==day);idx.forEach(i=>{const mi=S.matches.indexOf(targets[i]);if(mi>=0){S.matches[mi].l=[sug.matches[i][0].map(p=>p.pi),sug.matches[i][1].map(p=>p.pi)];S.matches[mi].sh=null}});
 PAIRMSG='Applied all '+idx.length+' matches for '+day+'.';save();render()}
-function rbPairDay(d){PAIRDAY=d;PAIRC=null;PAIRMSG='';render();scrollTo(0,0)}
-function rbRecalc(){const sg=c=>c&&c.sug?JSON.stringify(c.sug.matches.map(m=>m.map(g=>g.map(p=>p.nm)))):'';const o=sg(PAIRC);PAIRC=null;PAIRMSG='';render();const n=sg(PAIRC),t=new Date().toLocaleTimeString([],{hour:'numeric',minute:'2-digit'});
-PAIRMSG=!n?'Recalculated at '+t+'.':o===n?'Recalculated at '+t+'. Same pairings as before: nothing has changed since the last calculation. They only change when handicaps, scores or earlier-round pairings change.':'Recalculated at '+t+'. The pairings changed. Review the new matches below.';render()}
+function rbPairDay(d){PAIRDAY=d;PAIRC=null;PAIRMSG='';PAIRRANK=0;render();scrollTo(0,0)}
+function rbRecalc(){PAIRRANK=PAIRRANK+1;PAIRC=null;PAIRMSG='';render();const k=PAIRC&&PAIRC.sug&&PAIRC.sug.rankOf||PAIRK;if(PAIRRANK>=k)PAIRRANK=0,PAIRC=null,render();PAIRMSG=PAIRRANK?'Option '+(PAIRRANK+1)+' of '+k+': a different set of pairings, a little less balanced than the one before.':'Back to option 1 of '+k+', the most balanced set.';render()}
 
 let LBM='ev',LBK='avg';
 const LBKS=[['avg','Avg net'],['gavg','Avg gross'],['best','Best round'],['pts','Points'],['pct','Win %'],['pay','Payouts'],['ttl','Titles'],['rd','Rounds']];
