@@ -396,7 +396,6 @@ body.practice header{top:calc(env(safe-area-inset-top,0px) + 26px)}
 .bsel small{display:block;font:500 12px 'Barlow',sans-serif;color:var(--muted);letter-spacing:0;text-transform:none}
 .bsel .opl{min-width:84px}
 @media(max-width:340px){nav button{font-size:11px;letter-spacing:0}}
-@media(max-width:480px){nav button{font-size:10.5px;letter-spacing:0;padding-left:0;padding-right:0}}@media(max-width:350px){nav button{font-size:9.5px}}
 .sy{position:relative}.sy::after{content:'';position:absolute;inset:-14px -8px} /* a larger invisible tap area for the status badge */
 .lk{position:relative}.lk::after{content:'';position:absolute;inset:-9px -6px}
 
@@ -421,7 +420,7 @@ th[onclick]{height:44px}.pfw input{min-width:44px;min-height:44px}
 <header><img src="logo.6751ba0b.webp" alt="Ronnie Bass Classic logo">
 <div id="hd"><span class="lbl" id="lbl"></span><h1><span id="ev"></span></h1></div><span id="sy" class="sy"></span></header>
 <main id="main"></main>
-<nav><button data-t="t" onclick="go('t')">Teams</button><button data-t="l" onclick="go('l')">Leaderboard</button><button data-t="s" onclick="go('s')">Scoreboard</button><button data-t="m" onclick="go('m')">Matches</button><button data-t="y" onclick="go('y')">Recap</button><button data-t="o" onclick="go('o')">More</button></nav>
+<nav><button data-t="t" onclick="go('t')">Teams</button><button data-t="l" onclick="go('l')">Leaderboard</button><button data-t="s" onclick="go('s')">Scoreboard</button><button data-t="m" onclick="go('m')">Matches</button><button data-t="o" onclick="go('o')">More</button></nav>
 <div id="ov" onclick="if(event.target===this)shut()"><div id="sh"></div></div>
 <script src="https://www.gstatic.com/firebasejs/10.13.0/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.13.0/firebase-firestore-compat.js"></script>
@@ -493,7 +492,7 @@ function calc(){const t=[0,0],pp=S.teams.map(x=>x.p.map(()=>0));let n=0;
 S.matches.forEach(m=>m.s.forEach((v,k)=>{if(!v)return;n++;const a=m.pv[k];
 if(v.w=='H'){t[0]+=a/2;t[1]+=a/2;m.l.forEach((l,i)=>l.forEach(x=>{if(pp[i][x]!=null)pp[i][x]+=a/2}))}
 else{const i=v.w=='A'?0:1;t[i]+=a;m.l[i].forEach(x=>{if(pp[i][x]!=null)pp[i][x]+=a})}}));return{t,pp,n}}
-const LB={y:'Recap',o:'More',a:'Admin',r:'Rules',s:'Scoreboard',m:'Matches',h:'History',l:'Leaderboard',t:'Teams'};
+const LB={rcp:'Trip recap',rc:'Recap cards',o:'More',a:'Admin',r:'Rules',s:'Scoreboard',m:'Matches',h:'History',l:'Leaderboard',t:'Teams'};
 function render(){const a=document.activeElement,keep=a&&a.tagName=='INPUT'&&a.type!='file'&&(a.id||a.dataset.fk)?{id:a.id,fk:a.dataset.fk,s:a.selectionStart,e:a.selectionEnd}:null;try{render0()}catch(e){rerr(e)}
 if(keep){const n=keep.id?document.getElementById(keep.id):document.querySelector('[data-fk="'+keep.fk+'"]');if(n&&n!==document.activeElement){n.focus();try{n.setSelectionRange(keep.s,keep.e)}catch(e){}}}} // the screen is redrawn whenever the connection state changes; keep the cursor in the box being typed in
 function rerr(e){try{console.error(e);lg('ERROR '+tab+(MS?'/'+MS:'')+': '+String(e&&e.message||e).slice(0,120));LV=null;MS=null;PF=null;
@@ -522,7 +521,7 @@ if(REGS=='denied')return 'Not accepted (the database said: '+(DIAG.reg2||DIAG.re
 async function authProbe(){if(DIAG.probe&&Date.now()-DIAG.probe.t<60000)return;DIAG.probe={t:Date.now(),r:'checking'};render();let r;try{const ctl=new AbortController(),to=setTimeout(()=>ctl.abort(),10000),res=await fetch('https://identitytoolkit.googleapis.com/v1/accounts:signUp?key='+encodeURIComponent(FIREBASE_CONFIG.apiKey),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({returnSecureToken:true}),signal:ctl.signal});clearTimeout(to);let j={};try{j=await res.json()}catch(e){}const m=(j.error&&j.error.message)||'';
  r=res.ok?'the sign-in service answered and allows anonymous sign-in, so the block is inside this browser (an extension, stored data, or the page itself)':m=='OPERATION_NOT_ALLOWED'||/ADMIN_ONLY/.test(m)?'the sign-in service answered: Anonymous sign-in is turned OFF in Firebase (Authentication, Sign-in method, Anonymous: switch it on)':/API key not valid|API_KEY|referer|referrer|blocked|PERMISSION_DENIED|IP address/i.test(m)||res.status==403?'the sign-in service refused this page ('+(m||'HTTP '+res.status)+'): check the API key in Google Cloud (Credentials): the website restriction must include this site and Identity Toolkit API must be allowed':'the sign-in service answered HTTP '+res.status+' '+m}catch(e){r='this browser could not reach identitytoolkit.googleapis.com ('+((e&&e.name)||'error')+'): a content blocker, VPN, antivirus scanner or the network is stopping it'}
  DIAG.probe={t:Date.now(),r};render()}
-const PAGEV=70; // the number of this copy of the page (matches the offline copy version in sw.js), shown so a person can tell which copy their browser is really running
+const PAGEV=71; // the number of this copy of the page (matches the offline copy version in sw.js), shown so a person can tell which copy their browser is really running
 let ACCDET=false;
 function accDiag(){const age=x=>x?Math.round((Date.now()-x)/1000)+'s ago':'never',e=Object.keys(DIAG.err||{}).map(k=>k+':'+DIAG.err[k].code).join(',')||'none';let sw='n/a';try{sw=navigator.serviceWorker&&navigator.serviceWorker.controller?'controlled':'none'}catch(x){}
 return ['Build '+BUILD+', page copy '+PAGEV+' (database wants '+KNOWNB+')','Browser: '+navigator.userAgent.slice(0,120),'Online: '+navigator.onLine,'Page: '+location.origin+location.pathname,'Library loaded: '+(typeof firebase!=='undefined')+(DIAG.sdk?' ('+DIAG.sdk+')':'')+', database object: '+!!DB+(DIAG.init?' ('+DIAG.init+')':'')+(DIAG.sdkErr?', last load error: '+DIAG.sdkErr:''),'Sign-in: '+(DIAG.auth||'in progress'+(DIAG.authT?' for '+Math.round((Date.now()-DIAG.authT)/1000)+'s':'')),'Sign-in test: '+(DIAG.probe?DIAG.probe.r:'not run yet'),'Code typed: '+EVENT_CODE.length+' characters, state '+REGS+', registration answer '+(DIAG.reg||'-')+', old-rules answer '+(DIAG.reg2||'-')+', last result '+(DIAG.regRes||'-'),'Last data from the database: events '+age(DIAG.snap&&DIAG.snap.meta)+', scores '+age(DIAG.snap&&DIAG.snap.match),'Listener errors: '+e,'Settings error: '+(DIAG.settings||'none'),'Database connection method: '+(DIAG.lp||'not set'),'Saved copy: '+sw].join('\n')}
@@ -547,7 +546,7 @@ m.querySelectorAll('.ov,.sgw').forEach(e=>{if(!e.hasAttribute('tabindex')){e.tab
 function render0(){if(CRXS!==JSON.stringify(S.crsx||{}))applyCrsx();save();const c=calc();
 $('#lbl').textContent=LB[tab=='o'&&MS?MS:tab];$('#ev').textContent=S.event;
 document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.t==tab));
-$('#main').innerHTML=noticeHtml()+({a:admin,r:rules,s:()=>stand(c),m:()=>LV?liveView():matches(),h:histPage,l:leaderboardPage,t:players,y:recapTab,o:more})[tab]();if(!(tab=='o'&&MS=='pair')){PAIRC=null;PAIRMSG='';PAIRDAY=null}if(tab=='o'&&MS=='a'&&!VIEWER&&canEdit())accordion();a11yPass();swipeInit();document.body.classList.toggle('live',!!(LV&&tab=='m'));if(LV&&tab=='m')setTimeout(()=>{ctr();lvScroll()},0)}
+$('#main').innerHTML=noticeHtml()+({a:admin,r:rules,s:()=>stand(c),m:()=>LV?liveView():matches(),h:histPage,l:leaderboardPage,t:players,o:more})[tab]();if(!(tab=='o'&&MS=='pair')){PAIRC=null;PAIRMSG='';PAIRDAY=null}if(tab=='o'&&MS=='a'&&!VIEWER&&canEdit())accordion();a11yPass();swipeInit();document.body.classList.toggle('live',!!(LV&&tab=='m'));if(LV&&tab=='m')setTimeout(()=>{ctr();lvScroll()},0)}
 let ADMOPEN={};
 function admAll(v){document.querySelectorAll('#main details.acc').forEach(d=>{d.open=v;ADMOPEN[d.dataset.k]=v})}
 function accordion(){const m=document.getElementById('main');if(!m)return;const cards=[...m.children].filter(c=>c.classList&&c.classList.contains('card')&&c.firstElementChild&&c.firstElementChild.tagName=='H2');if(!cards.length)return;
@@ -1203,7 +1202,8 @@ const idx=sug.matches.map((_,i)=>i),msg=rbGuard(day,idx);if(msg){PAIRMSG=msg;ren
 const targets=S.matches.filter(x=>x.d==day);idx.forEach(i=>{const mi=S.matches.indexOf(targets[i]);if(mi>=0){S.matches[mi].l=[sug.matches[i][0].map(p=>p.pi),sug.matches[i][1].map(p=>p.pi)];S.matches[mi].sh=null}});
 PAIRMSG='Applied all '+idx.length+' matches for '+day+'.';save();render()}
 function rbPairDay(d){PAIRDAY=d;PAIRC=null;PAIRMSG='';render();scrollTo(0,0)}
-function rbRecalc(){PAIRC=null;PAIRMSG='';render()}
+function rbRecalc(){const sg=c=>c&&c.sug?JSON.stringify(c.sug.matches.map(m=>m.map(g=>g.map(p=>p.nm)))):'';const o=sg(PAIRC);PAIRC=null;PAIRMSG='';render();const n=sg(PAIRC),t=new Date().toLocaleTimeString([],{hour:'numeric',minute:'2-digit'});
+PAIRMSG=!n?'Recalculated at '+t+'.':o===n?'Recalculated at '+t+'. Same pairings as before: nothing has changed since the last calculation. They only change when handicaps, scores or earlier-round pairings change.':'Recalculated at '+t+'. The pairings changed. Review the new matches below.';render()}
 
 let LBM='ev',LBK='avg';
 const LBKS=[['avg','Avg net'],['gavg','Avg gross'],['best','Best round'],['pts','Points'],['pct','Win %'],['pay','Payouts'],['ttl','Titles'],['rd','Rounds']];
@@ -2207,8 +2207,8 @@ const c=apField('settings','settings',dd.j,dd.v);if(!d.metadata.fromCache)f3=0;i
 subMatch();subMeta();subSet();
 DB.collection('playerphotos').onSnapshot(sn=>{let ch=false;sn.docs.forEach(d=>{const data=d.data(),im=data&&/^[01]_[0-6]$/.test(d.id)?SAFEIMG(data.img):'';if(im&&PPICS[d.id]!==im){PPICS[d.id]=im;ch=true}});if(ch){savePPics();rr()}},()=>{});
 pa()}
-function more(){if(MS)return `<button class="add" style="margin-bottom:12px" onclick="MS=null;render()">← More</button>`+(MS=='h'?histPage():MS=='r'?rules():MS=='th'?themePage():MS=='i'?installPage():MS=='ph'?photosPage():MS=='pw'?rbPage():MS=='pwd'?rbDetail(PWD.ti,PWD.pi):MS=='pair'?rbPairPage():MS=='lb'?leaderboardPage():MS=='pay'?payoutsPage():MS=='bet'?betPage():MS=='rc'?recapPage():MS=='arc'?archivePage(ARCY):VIEWER?'':(canEdit()?(ROLE==='s'?scorerPage():admin()):accessPage()));
-return `<div class="card" style="padding:4px 14px">`+[['pw','Power rankings','All 14 players ranked 1 to 14'],['h','History','All-time records and the scoring log'],['pay','Payouts','Who wins the side-bet pots'],['bet','Betting','Live odds on the weekend'],['r','Rules','Format, scoring and awards'],['ph','Photo album','Trip photos, one album per year'],['th','Appearance','Light, dark or match your device'],['i','Install app','Add to your home screen'],['a','Admin','Event name, access code, Nassau points and reset']].filter(a=>!(VIEWER&&a[0]=='a')).map(a=>a[0]=='a'&&!VIEWER&&!canEdit()?['a','Access code','Enter the code to score and edit']:a).concat(VIEWER?[['si','Scorer sign-in','Switch this phone to scoring']]:[]).map(([k,t,d])=>`<button class="mi" onclick="${k=='si'?'scorerSignIn()':k=='cc'?'changeCode()':`MS='${k}';${k=='ph'?'pSub(PY);':''}render();scrollTo(0,0)`}"><span><b>${t}</b><small>${d}</small></span><i>›</i></button>`).join('')+`</div>`}
+function more(){if(MS)return `<button class="add" style="margin-bottom:12px" onclick="MS=null;render()">← More</button>`+(MS=='h'?histPage():MS=='r'?rules():MS=='th'?themePage():MS=='i'?installPage():MS=='ph'?photosPage():MS=='pw'?rbPage():MS=='pwd'?rbDetail(PWD.ti,PWD.pi):MS=='pair'?rbPairPage():MS=='lb'?leaderboardPage():MS=='pay'?payoutsPage():MS=='bet'?betPage():MS=='rc'?recapPage():MS=='rcp'?recapTab():MS=='arc'?archivePage(ARCY):VIEWER?'':(canEdit()?(ROLE==='s'?scorerPage():admin()):accessPage()));
+return `<div class="card" style="padding:4px 14px">`+[['pw','Power rankings','All 14 players ranked 1 to 14'],['h','History','All-time records and the scoring log'],['rcp','Trip recap','Score, day-by-day results, highlights and payouts'],['pay','Payouts','Who wins the side-bet pots'],['bet','Betting','Live odds on the weekend'],['r','Rules','Format, scoring and awards'],['ph','Photo album','Trip photos, one album per year'],['th','Appearance','Light, dark or match your device'],['i','Install app','Add to your home screen'],['a','Admin','Event name, access code, Nassau points and reset']].filter(a=>!(VIEWER&&a[0]=='a')).map(a=>a[0]=='a'&&!VIEWER&&!canEdit()?['a','Access code','Enter the code to score and edit']:a).concat(VIEWER?[['si','Scorer sign-in','Switch this phone to scoring']]:[]).map(([k,t,d])=>`<button class="mi" onclick="${k=='si'?'scorerSignIn()':k=='cc'?'changeCode()':`MS='${k}';${k=='ph'?'pSub(PY);':''}render();scrollTo(0,0)`}"><span><b>${t}</b><small>${d}</small></span><i>›</i></button>`).join('')+`</div>`}
 let INSTALLP=null,INSTALLED=false;
 try{
  if(typeof window!=='undefined'){
