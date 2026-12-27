@@ -1,0 +1,13 @@
+{
+  // Ronnie Bass Classic: sends the lock-screen score alerts. See README.md in this folder.
+  "name": "ronnie-bass-alerts",
+  "main": "src/index.js",
+  "compatibility_date": "2025-09-01",
+  "durable_objects": { "bindings": [{ "name": "ALERTS", "class_name": "Alerts" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Alerts"] }],
+  "vars": {
+    "PROJECT": "ronnie-bass-classic",
+    "APP_ORIGIN": "https://alutz108.github.io",
+    "APP_URL": "https://alutz108.github.io/Ronnie-Bass-Golf-Classic/"
+  }
+}

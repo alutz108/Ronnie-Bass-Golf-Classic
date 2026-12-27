@@ -396,6 +396,7 @@ body.practice header{top:calc(env(safe-area-inset-top,0px) + 26px)}
 .bsel small{display:block;font:500 12px 'Barlow',sans-serif;color:var(--muted);letter-spacing:0;text-transform:none}
 .bsel .opl{min-width:84px}
 @media(max-width:340px){nav button{font-size:11px;letter-spacing:0}}
+#alt{position:fixed;left:10px;right:10px;top:calc(env(safe-area-inset-top,0px) + 8px);z-index:8;display:none;max-width:560px;margin:0 auto}#alt.on{display:block}#alt button{display:block;width:100%;text-align:left;background:var(--card);color:var(--ink);border:3px solid var(--gold);border-radius:16px;padding:10px 14px;font:inherit;box-shadow:0 6px 24px rgba(0,0,0,.35)}#alt b{display:block;font:800 19px/1.15 'Barlow Condensed',sans-serif}#alt small{display:block;color:var(--muted);font-size:13px;margin-top:2px}
 @media(max-width:360px){.prw{gap:4px!important}.prw span{gap:4px!important;font-size:14px}.prw span small{display:none}.prw img{width:26px!important;height:26px!important}}
 .sy{position:relative}.sy::after{content:'';position:absolute;inset:-14px -8px} /* a larger invisible tap area for the status badge */
 .lk{position:relative}.lk::after{content:'';position:absolute;inset:-9px -6px}
@@ -431,7 +432,7 @@ th[onclick]{height:44px}.pfw input{min-width:44px;min-height:44px}
 // PRACTICE: a sandbox tournament that lives only on this phone. It uses its own saved copy, never connects to the shared database, and cannot change the real event.
 const PRACTICE=(()=>{try{const s=location.search;if(/[?&]practice=(0|off)(&|$)/.test(s)||/[?&]scorer(=|&|$)/.test(s)){localStorage.removeItem('rbc_practice_on');return false}if(/[?&]practice(=1|=on|=true)?(&|$)/.test(s)){localStorage.setItem('rbc_practice_on','1');return true}return localStorage.getItem('rbc_practice_on')=='1'}catch(e){return false}})();
 const KEY=PRACTICE?'rbc_practice_v1':'rbc_v2',$=s=>document.querySelector(s);
-const BUILD=34; // bump together with CACHE in sw.js on every release; a phone running an older build than the event's is held back from saving (see STALE)
+const BUILD=35; // bump together with CACHE in sw.js on every release; a phone running an older build than the event's is held back from saving (see STALE)
 let UPDREADY=false,STALE=false,DENIED=false,RRDEF=false,PENDM={},FRESH=false,KNOWNB=0,LSET=null,SMSG='',PAIRC=null,PAIRDAY=null,PAIRMSG='';
 const HELD={};
 const VIEWER=(()=>{try{if(PRACTICE)return false;const s=location.search,w=/[?&]watch(=|&|$)/.test(s)||location.hash=='#watch';if(/[?&]scorer(=|&|$)/.test(s))localStorage.removeItem('rbc_watch');else if(w)localStorage.setItem('rbc_watch','1');return !/[?&]scorer(=|&|$)/.test(s)&&(w||localStorage.getItem('rbc_watch')=='1')}catch(e){return false}})(),roBase=()=>VIEWER||SY=='ro'||STALE||!canEdit(),isRO=()=>roBase()||!!(typeof S==='object'&&S&&S.closed);
@@ -493,7 +494,7 @@ function calc(){const t=[0,0],pp=S.teams.map(x=>x.p.map(()=>0));let n=0;
 S.matches.forEach(m=>m.s.forEach((v,k)=>{if(!v)return;n++;const a=m.pv[k];
 if(v.w=='H'){t[0]+=a/2;t[1]+=a/2;m.l.forEach((l,i)=>l.forEach(x=>{if(pp[i][x]!=null)pp[i][x]+=a/2}))}
 else{const i=v.w=='A'?0:1;t[i]+=a;m.l[i].forEach(x=>{if(pp[i][x]!=null)pp[i][x]+=a})}}));return{t,pp,n}}
-const LB={rcp:'Trip recap',rc:'Recap cards',o:'More',a:'Admin',r:'Rules',s:'Scoreboard',m:'Matches',h:'History',l:'Leaderboard',t:'Teams'};
+const LB={al:'Score alerts',rcp:'Trip recap',rc:'Recap cards',o:'More',a:'Admin',r:'Rules',s:'Scoreboard',m:'Matches',h:'History',l:'Leaderboard',t:'Teams'};
 function render(){const a=document.activeElement,keep=a&&a.tagName=='INPUT'&&a.type!='file'&&(a.id||a.dataset.fk)?{id:a.id,fk:a.dataset.fk,s:a.selectionStart,e:a.selectionEnd}:null;try{render0()}catch(e){rerr(e)}
 if(keep){const n=keep.id?document.getElementById(keep.id):document.querySelector('[data-fk="'+keep.fk+'"]');if(n&&n!==document.activeElement){n.focus();try{n.setSelectionRange(keep.s,keep.e)}catch(e){}}}} // the screen is redrawn whenever the connection state changes; keep the cursor in the box being typed in
 function rerr(e){try{console.error(e);lg('ERROR '+tab+(MS?'/'+MS:'')+': '+String(e&&e.message||e).slice(0,120));LV=null;MS=null;PF=null;
@@ -522,7 +523,7 @@ if(REGS=='denied')return 'Not accepted (the database said: '+(DIAG.reg2||DIAG.re
 async function authProbe(){if(DIAG.probe&&Date.now()-DIAG.probe.t<60000)return;DIAG.probe={t:Date.now(),r:'checking'};render();let r;try{const ctl=new AbortController(),to=setTimeout(()=>ctl.abort(),10000),res=await fetch('https://identitytoolkit.googleapis.com/v1/accounts:signUp?key='+encodeURIComponent(FIREBASE_CONFIG.apiKey),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({returnSecureToken:true}),signal:ctl.signal});clearTimeout(to);let j={};try{j=await res.json()}catch(e){}const m=(j.error&&j.error.message)||'';
  r=res.ok?'the sign-in service answered and allows anonymous sign-in, so the block is inside this browser (an extension, stored data, or the page itself)':m=='OPERATION_NOT_ALLOWED'||/ADMIN_ONLY/.test(m)?'the sign-in service answered: Anonymous sign-in is turned OFF in Firebase (Authentication, Sign-in method, Anonymous: switch it on)':/API key not valid|API_KEY|referer|referrer|blocked|PERMISSION_DENIED|IP address/i.test(m)||res.status==403?'the sign-in service refused this page ('+(m||'HTTP '+res.status)+'): check the API key in Google Cloud (Credentials): the website restriction must include this site and Identity Toolkit API must be allowed':'the sign-in service answered HTTP '+res.status+' '+m}catch(e){r='this browser could not reach identitytoolkit.googleapis.com ('+((e&&e.name)||'error')+'): a content blocker, VPN, antivirus scanner or the network is stopping it'}
  DIAG.probe={t:Date.now(),r};render()}
-const PAGEV=74; // the number of this copy of the page (matches the offline copy version in sw.js), shown so a person can tell which copy their browser is really running
+const PAGEV=75; // the number of this copy of the page (matches the offline copy version in sw.js), shown so a person can tell which copy their browser is really running
 let ACCDET=false;
 function accDiag(){const age=x=>x?Math.round((Date.now()-x)/1000)+'s ago':'never',e=Object.keys(DIAG.err||{}).map(k=>k+':'+DIAG.err[k].code).join(',')||'none';let sw='n/a';try{sw=navigator.serviceWorker&&navigator.serviceWorker.controller?'controlled':'none'}catch(x){}
 return ['Build '+BUILD+', page copy '+PAGEV+' (database wants '+KNOWNB+')','Browser: '+navigator.userAgent.slice(0,120),'Online: '+navigator.onLine,'Page: '+location.origin+location.pathname,'Library loaded: '+(typeof firebase!=='undefined')+(DIAG.sdk?' ('+DIAG.sdk+')':'')+', database object: '+!!DB+(DIAG.init?' ('+DIAG.init+')':'')+(DIAG.sdkErr?', last load error: '+DIAG.sdkErr:''),'Sign-in: '+(DIAG.auth||'in progress'+(DIAG.authT?' for '+Math.round((Date.now()-DIAG.authT)/1000)+'s':'')),'Sign-in test: '+(DIAG.probe?DIAG.probe.r:'not run yet'),'Code typed: '+EVENT_CODE.length+' characters, state '+REGS+', registration answer '+(DIAG.reg||'-')+', old-rules answer '+(DIAG.reg2||'-')+', last result '+(DIAG.regRes||'-'),'Last data from the database: events '+age(DIAG.snap&&DIAG.snap.meta)+', scores '+age(DIAG.snap&&DIAG.snap.match),'Listener errors: '+e,'Settings error: '+(DIAG.settings||'none'),'Database connection method: '+(DIAG.lp||'not set'),'Saved copy: '+sw].join('\n')}
@@ -1912,12 +1913,12 @@ function tbl(k,t){const c=HS[k],rows=hrData()[k];
 if(c==0)rows.sort((a,b)=>a[0].localeCompare(b[0]));else if(c>0)rows.sort((a,b)=>c==3?parseFloat(b[3])-parseFloat(a[3]):b[c]-a[c]);
 return `<div class="card"><h2>${t}</h2><table class="tb"><thead><tr>${['Player','Win','Lose','Win %'].map((x,i)=>`<th><button${c==i?' class="on"':''} onclick="hs('${k}',${i})">${x}</button></th>`).join('')}</tr></thead><tbody>${rows.map(r=>`<tr><td>${esc(r[0])}</td><td>${r[1]}</td><td>${r[2]}</td><td>${r[3]}</td></tr>`).join('')}</tbody></table></div>`}
 function histPage(){return pastEvents()+`<div class="sec" style="margin-top:0">All-Time Records</div>`+teamAll()+tbl('bb','Best Ball')+tbl('mp','Match Play')+`<p class="mu" style="margin:0 2px 14px">Totals of match points won and lost from 2025 through today, updated as 2027 matches finish. Best ball partners each get the full points of their match. Best Ball includes Friday and Saturday; Match Play is Sunday singles.</p>`+slog()}
-const COURSE={Friday:{n:'Plantation Lakes',loc:'Millsboro, DE',p:72,def:'Blue',par:[4,4,4,3,5,4,5,3,4,4,3,4,5,4,3,4,4,5],hcp:[15,3,1,13,5,11,7,17,9,16,4,2,14,6,12,8,18,10],tees:{
-Black:{r:72.2,s:136,y:[320,471,447,216,522,325,510,148,350,320,157,376,546,493,185,320,442,516]},
-Blue:{r:70.1,s:133,y:[302,446,424,193,495,302,481,142,336,287,141,348,510,454,175,293,409,495]},
-White:{r:68,s:128,y:[289,415,416,145,448,277,467,125,323,278,126,312,483,419,146,269,378,466]},
-Gold:{r:65.9,s:112,y:[277,384,392,129,419,246,433,105,301,254,111,286,442,384,117,240,344,430]},
-Red:{r:63.3,s:105,y:[197,346,362,89,395,232,394,96,175,219,92,263,374,354,86,205,315,395]}}},
+const COURSE={Friday:{n:'Plantation Lakes',loc:'Millsboro, DE',p:72,def:'Blue',par:[4,4,4,3,5,4,5,3,4,4,3,4,5,4,3,4,4,5],hcp:[15,3,1,13,5,11,7,17,9,12,18,10,6,2,16,14,8,4],tees:{
+Black:{r:72.3,s:139,y:[320,471,447,216,522,325,510,148,350,320,157,376,546,493,185,320,442,513]},
+Blue:{r:69.6,s:135,y:[302,446,424,193,495,302,481,142,336,287,141,348,510,454,175,293,409,495]},
+White:{r:67.7,s:125,y:[289,415,416,145,448,277,467,125,323,278,126,312,483,419,146,269,378,466]},
+Gold:{r:65.5,s:119,y:[277,384,392,129,419,246,433,105,301,254,111,286,442,384,117,240,344,430]},
+Red:{r:62.8,s:112,y:[197,346,362,89,395,232,394,96,175,219,92,263,374,354,86,205,315,395]}}},
 Saturday:{n:'War Admiral',loc:'GlenRiddle, Berlin, MD',p:72,def:'Blue',par:[5,4,5,3,4,4,3,4,4,3,4,5,4,4,4,5,3,4],hcp:[1,11,9,15,5,13,17,7,3,10,16,8,4,14,12,6,18,2],tees:{
 Black:{r:74.1,s:146,y:[621,376,533,171,436,375,166,430,443,206,323,571,449,365,416,546,151,436]},
 Gold:{r:72,s:139,y:[600,369,509,165,405,346,156,421,428,198,297,518,430,342,405,499,144,418]},
@@ -2056,7 +2057,7 @@ function nextV(k){return Math.floor(Math.max(Date.now(),(LPV[k]||0)+1))+DEVF}
 function pristine(i,val){try{const D=mk().matches[i];return !!D&&val===JSON.stringify({d:D.d,f:D.f,n:D.n,pv:D.pv,l:D.l,s:D.s,final:null})}catch(e){return false}} // an untouched match: nothing worth writing to the database
 // rr: redraw after a remote update. Batches bursts into one redraw and waits until the user has stopped tapping, so an incoming score never eats a tap.
 try{document.addEventListener&&document.addEventListener('pointerdown',()=>{LASTTAP=Date.now()},true)}catch(e){}
-function rr(){if(RRT)return;RRS=Date.now();RRT=setTimeout(function f(){if(Date.now()-LASTTAP<700&&Date.now()-RRS<3000){RRT=setTimeout(f,250);return}RRT=0;const a=document.activeElement;if(a&&/INPUT|TEXTAREA|SELECT/.test(a.tagName)&&a.type!='file'&&a.type!='button'){RRDEF=true;return}render()},(tab=='o'&&MS=='pair')?3000:250)}
+function rr(){if(RRT)return;RRS=Date.now();RRT=setTimeout(function f(){if(Date.now()-LASTTAP<700&&Date.now()-RRS<3000){RRT=setTimeout(f,250);return}RRT=0;const a=document.activeElement;if(a&&/INPUT|TEXTAREA|SELECT/.test(a.tagName)&&a.type!='file'&&a.type!='button'){RRDEF=true;return}render();alTick()},(tab=='o'&&MS=='pair')?3000:250)}
 function setSy(s){if(s=='live'&&!PRACTICE&&!VIEWER&&DB&&REGS=='denied')s='ro';SY=s;const e=$('#sy');if(e){if(!e.dataset.t){e.dataset.t=1;e.setAttribute('role','button');e.tabIndex=0;e.setAttribute('aria-label','Connection status. Tap for details');const go=()=>{CONNSHOW=!CONNSHOW;render();scrollTo(0,0)};e.addEventListener('click',go);e.addEventListener('keydown',ev=>{if(ev.key=='Enter'||ev.key==' '){ev.preventDefault();go()}})}e.textContent=s=='live'?(VIEWER?'\u25cf Watching live':'\u25cf Live'):s=='ro'?'View only':s=='off'?'\u25cf Offline (saved on this phone)':s=='connecting'?'Connecting\u2026':s=='practice'?'Practice':'Local';e.className='sy '+s}}
 // ---- Field-level document shape: each match doc holds a small "struct" (lineup/format/segment results)
 // plus one score field and one tee field PER PLAYER, each with its own version stamp. Two golfers
@@ -2103,7 +2104,7 @@ try{
   if(field=='meta')await DB.doc('meta/main').set({j:val,v,build:BUILD,...codeBit()},{merge:true});
   else if(field=='settings')await DB.doc('meta/settings').set({j:val,v,...codeBit()},{merge:true});
   else await DB.doc('match/'+docId).set({[field]:val,[field+'_v']:v,...codeBit()},{merge:true});
-  LP[key]=val;LPV[key]=v;RT=0;HOLD=0;DENIED=false;if(/^m\d+$/.test(docId)){const q=+docId.slice(1);WROTE[q]=/^sc_/.test(field)&&val!=='null'?2:(WROTE[q]||1)} // 2 = this phone has scored the match, 1 = it only set the lineup
+  LP[key]=val;LPV[key]=v;RT=0;HOLD=0;DENIED=false;if(/^m\d+$/.test(docId)){const q=+docId.slice(1);WROTE[q]=/^sc_/.test(field)&&val!=='null'?2:(WROTE[q]||1);if(field=='struct')alPing()} // 2 = this phone has scored the match, 1 = it only set the lineup
   if(curVal(docId,field)===val)clean(key);setSy('live');
   const hd=HELD[key];delete HELD[key];if(hd&&hd.val!==val){if(pend(key))HELD[key]=hd;else if(apField(docId,field,hd.val,hd.v))rr()} // the database's latest value for this field arrived while our write was in flight: take it now (the last write to reach the database wins on every phone)
 }catch(e){
@@ -2226,7 +2227,7 @@ const subMatch=()=>DB.collection('match').onSnapshot(sn=>{rt.match=0;let c=false
 setSy('live'); // any delivery at all — cache or server — is proof this listener is alive and working
 sn.docs.forEach(d=>{seen[d.id]=1;const data=d.data();
 Object.keys(data).forEach(f=>{if(f.endsWith('_v'))return;const v=data[f+'_v'];if(apField(d.id,f,data[f],v))c=true})});
-if(f1&&!sn.metadata.fromCache){f1=0;S.matches.forEach((m,i)=>{const id='m'+i,sd=sn.docs.find(d=>d.id==id),data=sd?sd.data():{};fkeys(i).forEach(field=>{const key=id+'.'+field;
+if(f1&&!sn.metadata.fromCache){f1=0;ALRDY=true;S.matches.forEach((m,i)=>{const id='m'+i,sd=sn.docs.find(d=>d.id==id),data=sd?sd.data():{};fkeys(i).forEach(field=>{const key=id+'.'+field;
 if(!seen[id]&&LP[key]===undefined)LP[key]=null;
 if(data[field]===undefined&&!DRT[key]&&LBASE[key]!==undefined&&LBASE[key]!=='null'&&fval(i,field)===LBASE[key]){clearStale(i,field);c=true} // the database has nothing here and this phone's copy is just old local data: drop it instead of pushing it into the live event
 })})}
@@ -2244,8 +2245,52 @@ const c=apField('settings','settings',dd.j,dd.v);if(!d.metadata.fromCache)f3=0;i
 subMatch();subMeta();subSet();
 DB.collection('playerphotos').onSnapshot(sn=>{let ch=false;sn.docs.forEach(d=>{const data=d.data(),im=data&&/^[01]_[0-6]$/.test(d.id)?SAFEIMG(data.img):'';if(im&&PPICS[d.id]!==im){PPICS[d.id]=im;ch=true}});if(ch){savePPics();rr()}},()=>{});
 pa()}
-function more(){if(MS)return `<button class="add" style="margin-bottom:12px" onclick="MS=null;render()">← More</button>`+(MS=='h'?histPage():MS=='r'?rules():MS=='th'?themePage():MS=='i'?installPage():MS=='ph'?photosPage():MS=='pw'?rbPage():MS=='pwd'?rbDetail(PWD.ti,PWD.pi):MS=='pair'?rbPairPage():MS=='lb'?leaderboardPage():MS=='pay'?payoutsPage():MS=='bet'?betPage():MS=='rc'?recapPage():MS=='rcp'?recapTab():MS=='arc'?archivePage(ARCY):VIEWER?'':(canEdit()?(ROLE==='s'?scorerPage():admin()):accessPage()));
-return `<div class="card" style="padding:4px 14px">`+[['pw','Power rankings','All 14 players ranked 1 to 14'],['h','History','All-time records and the scoring log'],['rcp','Trip recap','Score, day-by-day results, highlights and payouts'],['pay','Payouts','Who wins the side-bet pots'],['bet','Betting','Live odds on the weekend'],['r','Rules','Format, scoring and awards'],['ph','Photo album','Trip photos, one album per year'],['th','Appearance','Light, dark or match your device'],['i','Install app','Add to your home screen'],['a','Admin','Event name, access code, Nassau points and reset']].filter(a=>!(VIEWER&&a[0]=='a')).map(a=>a[0]=='a'&&!VIEWER&&!canEdit()?['a','Access code','Enter the code to score and edit']:a).concat(VIEWER?[['si','Scorer sign-in','Switch this phone to scoring']]:[]).map(([k,t,d])=>`<button class="mi" onclick="${k=='si'?'scorerSignIn()':k=='cc'?'changeCode()':`MS='${k}';${k=='ph'?'pSub(PY);':''}render();scrollTo(0,0)`}"><span><b>${t}</b><small>${d}</small></span><i>›</i></button>`).join('')+`</div>`}
+function more(){if(MS)return `<button class="add" style="margin-bottom:12px" onclick="MS=null;render()">← More</button>`+(MS=='h'?histPage():MS=='r'?rules():MS=='th'?themePage():MS=='i'?installPage():MS=='ph'?photosPage():MS=='pw'?rbPage():MS=='pwd'?rbDetail(PWD.ti,PWD.pi):MS=='pair'?rbPairPage():MS=='lb'?leaderboardPage():MS=='pay'?payoutsPage():MS=='bet'?betPage():MS=='rc'?recapPage():MS=='rcp'?recapTab():MS=='al'?alertsPage():MS=='arc'?archivePage(ARCY):VIEWER?'':(canEdit()?(ROLE==='s'?scorerPage():admin()):accessPage()));
+return `<div class="card" style="padding:4px 14px">`+[['pw','Power rankings','All 14 players ranked 1 to 14'],['h','History','All-time records and the scoring log'],['rcp','Trip recap','Score, day-by-day results, highlights and payouts'],['pay','Payouts','Who wins the side-bet pots'],['bet','Betting','Live odds on the weekend'],['al','Score alerts','Nines and matches won, as they happen'],['r','Rules','Format, scoring and awards'],['ph','Photo album','Trip photos, one album per year'],['th','Appearance','Light, dark or match your device'],['i','Install app','Add to your home screen'],['a','Admin','Event name, access code, Nassau points and reset']].filter(a=>!(VIEWER&&a[0]=='a')).map(a=>a[0]=='a'&&!VIEWER&&!canEdit()?['a','Access code','Enter the code to score and edit']:a).concat(VIEWER?[['si','Scorer sign-in','Switch this phone to scoring']]:[]).map(([k,t,d])=>`<button class="mi" onclick="${k=='si'?'scorerSignIn()':k=='cc'?'changeCode()':`MS='${k}';${k=='ph'?'pSub(PY);':''}render();scrollTo(0,0)`}"><span><b>${t}</b><small>${d}</small></span><i>›</i></button>`).join('')+`</div>`}
+// ---- Score alerts ----
+// Two parts. (1) A banner inside the app when something happens in another match (works on every phone while the app is open).
+// (2) Lock-screen alerts, which need the small sender in alerts-worker/ (see its README). PUSH_URL is its address; while it is empty, part 2 shows as not set up.
+const PUSH_URL='';
+const ALKEY='rbc_alerts_v1',ALPK='rbc_push_v1';let ALV='big',ALP=null,ALT=0,ALGO=null,ALMSG='',ALBUSY=false,ALPT=0,ALRDY=false;
+try{const v=localStorage.getItem(ALKEY);if(v=='all'||v=='big'||v=='off')ALV=v}catch(e){}
+const alWho=(m,ti)=>{const n=m.l[ti].map(pi=>S.teams[ti].p[pi]);return n.length<3?n.join(' & '):n.slice(0,-1).join(', ')+' & '+n[n.length-1]};
+function alSnap(){return S.matches.map(m=>({r:holes(m),s:m.s.map(x=>x&&x.w||null),l:JSON.stringify(m.l)}))}
+// compares the scores with the last time this ran and shows what is new. The match this phone is scoring stays quiet, and so does everything that was already there when the app opened.
+function alTick(){try{if(!PRACTICE&&(!ALRDY||!DIAG.snap.meta))return;const now=alSnap(),was=ALP;ALP=now;if(!was||ALV=='off')return;const T=i=>S.teams[i].n,big=[],small=[];
+S.matches.forEach((m,mi)=>{const a=was[mi],b=now[mi];if(!a||a.l!==b.l||!m.l[0].length||!m.l[1].length||(LV&&LV.mi==mi&&tab=='m'))return;const one=ti=>m.l[ti].length>1?' win ':' wins ',res=[];
+[2,0,1].forEach(k=>{const w=b.s[k];if(!w||a.s[k]===w)return;res.push(w=='H'?alWho(m,0)+' v '+alWho(m,1)+': '+['front nine','back nine','match'][k]+' halved':alWho(m,w=='A'?0:1)+one(w=='A'?0:1)+'the '+['front nine','back nine','match'][k])});
+if(res.length)big.push({mi,t:res[0],s:(res.length>1?res.slice(1).join('. ')+'. ':'')+lab(mi)+' \u00b7 '+T(0)+' '+fr(calc().t[0])+', '+T(1)+' '+fr(calc().t[1])});
+else if(ALV=='all'){let h=-1;for(let i=0;i<18;i++)if(b.r[i]&&!a.r[i])h=i;if(h>=0){const w=b.r[h],u=mst(m);small.push({mi,t:'Hole '+(h+1)+': '+(w=='H'?alWho(m,0)+' v '+alWho(m,1)+' halved':alWho(m,w=='A'?0:1)+one(w=='A'?0:1).trimEnd()+' it'),s:lab(mi),h:u})}}});
+const L=big.concat(small);if(L.length)alShow(L)}catch(e){}}
+function alShow(L){const e=document.getElementById('alt')||(()=>{const d=document.createElement('div');d.id='alt';d.setAttribute('role','status');document.body.appendChild(d);return d})();const f=L[0],more=L.length-1;ALGO=f.mi;
+e.innerHTML=`<button onclick="alTap()"><b>${esc(f.t)}</b><small>${esc(f.s)}${f.h?' \u00b7 '+f.h:''}</small>${L.slice(1,3).map(x=>`<small>${esc(x.t)}</small>`).join('')}${more>2?`<small>And ${more-2} more</small>`:''}</button>`;e.className='on';clearTimeout(ALT);ALT=setTimeout(alHide,7000)}
+function alHide(){const e=document.getElementById('alt');if(e){e.className='';e.innerHTML=''}}
+function alTap(){const mi=ALGO;alHide();if(LV&&tab=='m')return;if(mi!=null&&S.matches[mi])live(mi)} // never pulls a phone out of the match it is scoring
+function alSet(v){ALV=v;try{localStorage.setItem(ALKEY,v)}catch(e){}render()}
+// lock-screen alerts
+const alCan=()=>typeof window!=='undefined'&&'serviceWorker'in navigator&&'PushManager'in window&&'Notification'in window;
+const alOnNow=()=>{try{return alCan()&&Notification.permission=='granted'&&!!localStorage.getItem(ALPK)}catch(e){return false}};
+const alReq=async(path,body)=>{const c=new AbortController(),t=setTimeout(()=>c.abort(),12000);try{return await fetch(PUSH_URL+path,body===undefined?{signal:c.signal}:{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(body),signal:c.signal})}finally{clearTimeout(t)}};
+async function alJoin(){const reg=await navigator.serviceWorker.ready,q=await alReq('/key');if(!q.ok)throw new Error('sender');const key=(await q.json()).key,raw=Uint8Array.from(atob(key.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0));
+let sub=await reg.pushManager.getSubscription();if(sub&&localStorage.getItem('rbc_push_key')!==key){try{await sub.unsubscribe()}catch(e){}sub=null}if(!sub)sub=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:raw});
+const r=await alReq('/subscribe',{sub:sub.toJSON()});if(!r.ok)throw new Error(r.status==409?'full':'sender');localStorage.setItem('rbc_push_key',key);localStorage.setItem(ALPK,String(Date.now()));return sub}
+async function alOn(){if(ALBUSY||!PUSH_URL||!alCan())return;let perm;try{perm=await Notification.requestPermission()}catch(e){perm='denied'}if(perm!='granted'){ALMSG=perm=='denied'?'':'Alerts are still off. Tap the button again and choose Allow.';render();return}
+ALBUSY=true;ALMSG='Turning on\u2026';render();try{await alJoin();ALMSG='Alerts are on for this phone.'}catch(e){ALMSG=e&&e.message=='full'?'The alert list is full (45 phones). Ask the commissioner.':'Could not turn alerts on. Check your signal and try again.'}ALBUSY=false;render()}
+async function alOff(){if(ALBUSY)return;ALBUSY=true;try{const reg=await navigator.serviceWorker.ready,sub=await reg.pushManager.getSubscription();if(sub){const ep=sub.endpoint;await sub.unsubscribe();alReq('/unsubscribe',{endpoint:ep}).catch(()=>{})}}catch(e){}try{localStorage.removeItem(ALPK)}catch(e){}ALBUSY=false;ALMSG='Alerts are off for this phone.';render()}
+async function alTest(){if(ALBUSY)return;ALBUSY=true;ALMSG='Sending\u2026';render();try{const reg=await navigator.serviceWorker.ready,sub=await reg.pushManager.getSubscription()||await alJoin(),r=await alReq('/test',{endpoint:sub.endpoint});ALMSG=r.ok?'Sent. It should show up within a few seconds.':r.status==429?'Wait a few seconds, then try again.':r.status==404?(await alJoin(),'Alerts were reconnected. Tap test again.'):'The alert was refused. Turn alerts off and on again.'}catch(e){ALMSG='Could not send. Check your signal and try again.'}ALBUSY=false;render()}
+// once a day, quietly make sure this phone is still on the sender's list
+function alKeep(){try{if(!PUSH_URL||PRACTICE||!alOnNow()||Date.now()-(+localStorage.getItem(ALPK)||0)<86400000)return;alJoin().catch(()=>{})}catch(e){}}
+// a result was just saved from this phone: tell the sender to go look at the scores
+function alPing(){if(!PUSH_URL||PRACTICE)return;clearTimeout(ALPT);ALPT=setTimeout(()=>{try{fetch(PUSH_URL+'/look',{method:'POST',mode:'no-cors',keepalive:true}).catch(()=>{})}catch(e){}},900)}
+function alertsPage(){const ios=/iPhone|iPad|iPod/.test(navigator.userAgent||''),pick=[['all','Every hole','Every hole decided in the other matches, plus the big moments'],['big','Big moments','A nine or a match is won or halved'],['off','Off','No banners']];
+let b;const p=t=>`<p class="mu" style="margin:0 0 10px">${t}</p>`;
+if(!PUSH_URL)b=p('Not set up yet. The commissioner has one setup step left; after that you can turn them on here.');
+else if(PRACTICE)b=p('Leave practice to turn these on.');
+else if(!alCan())b=ios&&!INSTALLED?p('On an iPhone, alerts only work from the Home Screen app. Add it first, open it from your Home Screen, then come back to this page.')+`<button class="op go" style="margin:0" onclick="MS='i';render();scrollTo(0,0)">How to add it</button>`:p(ios?'This iPhone needs iOS 16.4 or newer. Update it in Settings, then come back.':'This browser cannot show alerts. Try Chrome, or add the app to your home screen.');
+else if(Notification.permission=='denied')b=p('Alerts are blocked for this app. Turn them on in your phone\'s Settings under Notifications, then come back.');
+else if(alOnNow())b=p('<b>On for this phone.</b> You get an alert when a nine or a match is decided and when a team wins the cup, even with your phone locked.')+`<button class="op go" style="margin:0" onclick="alTest()">Send me a test</button><button class="op" style="margin:8px 0 0;text-align:center" onclick="alOff()">Turn off</button>`;
+else b=p('Get an alert when a nine or a match is decided and when a team wins the cup, even with your phone locked. That is up to 9 a day on Friday and Saturday and up to 21 on Sunday.')+`<button class="op go" style="margin:0" onclick="alOn()">Turn on lock-screen alerts</button>`;
+return `<div class="card"><h2>On your lock screen</h2>${b}${ALMSG?`<p role="status" style="margin:10px 0 0;font-weight:700">${esc(ALMSG)}</p>`:''}</div><div class="card"><h2>While the app is open</h2>${p('A banner at the top of the screen. The match you are scoring stays quiet. Saved on this phone only.')}${pick.map(([k,t,d])=>`<button class="op${ALV==k?' go':''}" onclick="alSet('${k}')">${ALV==k?'\u2713 ':''}${t}<br><small>${d}</small></button>`).join('')}</div>`}
 let INSTALLP=null,INSTALLED=false;
 try{
  if(typeof window!=='undefined'){
@@ -2335,5 +2380,5 @@ if(VIEWER)document.body.classList.add('watch');
 if(PRACTICE){document.body.classList.add('practice');const r=document.createElement('div');r.id='prb';r.setAttribute('role','status');r.innerHTML='<span>Practice \u00b7 nothing is saved to the event</span><button onclick="exitPractice()">Exit</button>';document.body.insertBefore(r,document.body.firstChild)}
 render();
 initDb();
-if('serviceWorker' in navigator){window.addEventListener('load',()=>{navigator.serviceWorker.register('./sw.js').catch(()=>{})})}
+if('serviceWorker' in navigator){window.addEventListener('load',()=>{navigator.serviceWorker.register('./sw.js').catch(()=>{});setTimeout(alKeep,6000)})}
 </script></body></html>
