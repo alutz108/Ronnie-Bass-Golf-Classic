@@ -9,7 +9,7 @@
 // Bump CACHE in this file on EVERY release (it is what makes browsers pick up a changed service worker and drop the old
 // copy). Picture file names carry a fingerprint, so a changed picture gets a new name and is fetched fresh.
 // Pictures can sit in the repo root or in an img folder: the app tries both, and anything that loads is saved.
-const CACHE = 'rbc-shell-v74';
+const CACHE = 'rbc-shell-v75';
 const SHELL = ['./', './index.html', './manifest.json', './icon-192.png', './icon-512.png',
   './barlow-condensed-700.woff2', './barlow-condensed-800.woff2', './barlow-500.woff2', './barlow-700.woff2',
   './logo.6751ba0b.webp',
@@ -89,5 +89,22 @@ self.addEventListener('fetch', e => {
     e.waitUntil(net);
     if (hit) return hit;
     return (await net) || (await c.match('./index.html', { ignoreSearch: true })) || Response.error();
+  }));
+});
+
+// Lock-screen score alerts. Every alert that arrives must be shown (phones switch alerts off for apps that stay silent), so a message that cannot be read still shows something.
+self.addEventListener('push', e => {
+  let d = {};
+  try { d = e.data ? e.data.json() : {}; } catch (err) { d = {}; }
+  e.waitUntil(self.registration.showNotification(String(d.title || 'Ronnie Bass Classic').slice(0, 120), {
+    body: String(d.body || 'The score has changed. Tap to see it.').slice(0, 300),
+    icon: './icon-192.png', badge: './icon-192.png'
+  }));
+});
+self.addEventListener('notificationclick', e => {
+  e.notification.close();
+  e.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(cs => {
+    const c = cs.find(x => 'focus' in x);
+    return c ? c.focus() : self.clients.openWindow('./index.html');
   }));
 });
